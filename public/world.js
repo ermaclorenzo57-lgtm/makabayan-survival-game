@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {buildTreeVisuals,treeDimensions} from './tree-models.js';
+import {grassTuft} from './grass-models.js';
 import {buildBushVisuals} from './bush-models.js';
 import {inventory} from './inventory.js';
 import {nearestResource,harvestResource,resourceRule,findGatherPath,assignSizeTiers} from './gathering.js';
@@ -343,9 +344,13 @@ for(let kind=0;kind<3;kind++){
  group.forEach((node,index)=>node.visuals.push({mesh,index}));
 }
 
-const bladeGeo=new T.BufferGeometry();bladeGeo.setAttribute('position',new T.Float32BufferAttribute([-.11,0,0,.11,0,0,.025,.55,.06,0,0,-.11,0,0,.11,.06,.45,.025],3));bladeGeo.computeVertexNormals();
-for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<SPAWN_CLEAR||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.25+rand()*.75;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0x586343,0x414d36,0x697353,0x354733])})}
-batch(bladeGeo,new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:1}),grass,false);
+
+for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<SPAWN_CLEAR||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.25+rand()*.75;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0x363d30,0x292f28,0x45493a,0x30382e])})}
+const grassMaterial=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:T.DoubleSide,roughness:1});
+for(let variant=0;variant<3;variant++){
+ const data=grassTuft(variant),geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(data.positions,3));geo.setAttribute('color',new T.Float32BufferAttribute(data.colors,3));geo.computeVertexNormals();
+ const group=grass.filter((p,i)=>i%3===variant);if(group.length)batch(geo,grassMaterial,group,false);
+}
 // Sparse ground litter, independent from resource generation and collision.
 const litter=[],gravel=[],detailRand=random(SEED+851);
 for(let i=0;i<430;i++){
