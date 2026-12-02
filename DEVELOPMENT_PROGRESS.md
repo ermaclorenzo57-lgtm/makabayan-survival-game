@@ -22,6 +22,15 @@ Status: implemented on main; browser acceptance pending.
 - Terrain mesh resolution is now 0.5 units. Syntax and numeric terrain checks passed: 36-unit width, 1-unit tile convention, center and four construction corners at 0.12 elevation, pond below waterline. Live browser and mobile checks still pending.
 - Cloudflare deployment settings remain unchanged. Test the resized base and boundary before continuing.
 
+## v0.1.2 — Natural resource distribution (2026-12-02)
+Status: committed on main; browser acceptance pending.
+
+- The 36 x 36 playable map is unchanged. Removed the previous 20 x 20 empty construction reserve; trees, stones, bushes and grass may now appear throughout the base, including the interior.
+- Seeded jittered spatial sampling spreads trees across the map with varied spacing and size, while avoiding the pond, paths, spawn and other trunks.
+- Small 2.5-unit radius spawn clearing, plus an additional 1-unit tree buffer. Terrain remains gently sloped to support future construction.
+- Verified deterministic seed 9327: 34 trees, including 13 inside the former central 20 x 20 reserve; quadrant counts 8, 9, 9, 8; nearest trunk 4.74 units from spawn. JavaScript syntax check passed.
+- Resource harvesting, removable trees and construction are future features. Live browser rendering, collision playtesting and FPS remain unverified.
+
 ## Deploy
 Cloudflare Pages > import existing Git repository > makabayan-survival-game.
 Production branch main; framework None; build command exit 0; output directory public; root directory repository root; no environment variables.
