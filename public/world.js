@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {buildTreeVisuals} from './tree-models.js';
 import {buildBushVisuals} from './bush-models.js';
+import {inventory} from './inventory.js';
+import {nearestRipeBerry,gatherBerry} from './gathering.js';
 const SIZE=36, HALF=SIZE/2, STEP=.5, WATER=-0.75, SEED=9327;
 const BUILD_TILE=1, SPAWN_CLEAR=2.5, SPAWN_X=0, SPAWN_Z=0;
 const PLAYER_SCALE=.64, PLAYER_RADIUS=.19, PLAYER_SPEED=4.3, TREE_LIMIT=18; // 36 x 36 one-unit tiles; construction is not implemented yet.
@@ -267,7 +269,8 @@ bushVisual.leaves.forEach((p,i)=>{
  bushLeafMesh.setMatrixAt(i,dummy.matrix);bushLeafMesh.setColorAt(i,new T.Color(p.color));
 });
 bushLeafMesh.receiveShadow=true;bushLeafMesh.computeBoundingSphere();scene.add(bushLeafMesh);
-batch(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0xffffff,roughness:.58}),bushVisual.fruit,false);
+const fruitMesh=batch(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0xffffff,roughness:.58}),bushVisual.fruit,false);
+const fruitIndices=new Map();bushVisual.fruit.forEach((fruit,index)=>{if(!fruitIndices.has(fruit.nodeId))fruitIndices.set(fruit.nodeId,[]);fruitIndices.get(fruit.nodeId).push(index)});
 
 const bladeGeo=new T.BufferGeometry();bladeGeo.setAttribute('position',new T.Float32BufferAttribute([-.11,0,0,.11,0,0,.025,.55,.06,0,0,-.11,0,0,.11,.06,.45,.025],3));bladeGeo.computeVertexNormals();
 for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<SPAWN_CLEAR||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.25+rand()*.75;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0x586343,0x414d36,0x697353,0x354733])})}
@@ -334,7 +337,24 @@ const mapCoord=v=>(v+HALF)*MAP_SCALE;
 for(let z=0;z<MAP_PIX;z++)for(let x=0;x<MAP_PIX;x++){const wx=(x+.5)/MAP_SCALE-HALF,wz=(z+.5)/MAP_SCALE-HALF,y=height(wx,wz);bc.fillStyle=y<WATER?'#48635f':('#'+colorAt(wx,wz,y).getHexString());bc.fillRect(x,z,1,1)}
 bc.fillStyle='#30452d';for(const t of trunks){bc.beginPath();bc.arc(mapCoord(t.x),mapCoord(t.z),1.4,0,Math.PI*2);bc.fill()}
 bc.strokeStyle='#b4bb94';bc.lineWidth=1.5;bc.setLineDash([4,3]);bc.strokeRect(3,3,MAP_PIX-6,MAP_PIX-6);bc.setLineDash([]);
-bc.fillStyle='#cf6561';for(const t of berryBushes){bc.beginPath();bc.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);bc.fill()}
+const gatherButton=document.getElementById('gather'),gatherToast=document.getElementById('gather-toast');
+let toastUntil=0;
+function updateGather(){const near=nearestRipeBerry(berryBushes,player.position);gatherButton.hidden=!near;gatherButton.disabled=!near;}
+function pickup(){
+ if(document.getElementById('bag-panel')?.open)return;
+ const result=gatherBerry(berryBushes,player.position,inventory);
+ if(result.status==='out_of_range')return;
+ if(result.status==='picked'){
+  const hiddenMatrix=new T.Matrix4().makeScale(0,0,0);
+  for(const index of fruitIndices.get(result.node.id)||[])fruitMesh.setMatrixAt(index,hiddenMatrix);
+  fruitMesh.instanceMatrix.needsUpdate=true;
+ }
+ gatherToast.textContent=result.status==='full'?'Not enough inventory space': '+'+result.count+' Berries';
+ gatherToast.hidden=false;toastUntil=performance.now()+2000;updateGather();
+}
+gatherButton.addEventListener('click',pickup);
+addEventListener('keydown',e=>{if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.toLowerCase()==='e'&&!document.getElementById('bag-panel')?.open){e.preventDefault();pickup()}});
+updateGather();
 const info=document.getElementById('info'),clock=new T.Clock(),focus=player.position.clone(),dir=new T.Vector3(),desired=new T.Vector3();
 camera.position.copy(focus).add(offset);camera.lookAt(focus);let lastHUD=0;
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);const right=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
@@ -343,6 +363,6 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
  sun.target.position.set(focus.x,0,focus.z);sun.position.set(focus.x-34,55,focus.z-22);
  for(const u of fogUniforms)u.uTime.value=clock.elapsedTime;
  renderer.render(scene,camera);
- if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;const p=player.position;ctx.drawImage(base,0,0);ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=zoneDistance(p.x,p.z)<EXIT_BAND?'Zone boundary — world travel not unlocked':clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • 36 × 36 • '+Math.round(p.x)+', '+Math.round(p.z)}
+ if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;const p=player.position;updateGather();if(!gatherToast.hidden&&performance.now()>toastUntil)gatherToast.hidden=true;ctx.drawImage(base,0,0);ctx.fillStyle='#cf6561';for(const t of berryBushes){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);ctx.fill()}ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=zoneDistance(p.x,p.z)<EXIT_BAND?'Zone boundary — world travel not unlocked':clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • 36 × 36 • '+Math.round(p.x)+', '+Math.round(p.z)}
 }
 frame();

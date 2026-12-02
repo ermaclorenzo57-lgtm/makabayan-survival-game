@@ -2,15 +2,31 @@
 export function createInventory(){
   const capacity=16, slots=Array(capacity).fill(null), listeners=new Set();
   const validIndex=index=>Number.isInteger(index)&&index>=0&&index<capacity;
+  const validItem=item=>item&&typeof item.id==='string'&&item.id.trim()&&typeof item.name==='string'&&item.name.trim()&&Number.isSafeInteger(item.count)&&item.count>0;
   const snapshot=()=>slots.map(item=>item?{...item}:null);
   const notify=()=>{for(const listener of listeners)listener(snapshot());};
   return {
-    capacity,
-    snapshot,
+    capacity,snapshot,
     setSlot(index,item){
-      if(!validIndex(index))return false;
-      if(item!==null&&(!item||typeof item.id!=='string'||!item.id.trim()||typeof item.name!=='string'||!item.name.trim()||!Number.isSafeInteger(item.count)||item.count<1))return false;
+      if(!validIndex(index)||item!==null&&!validItem(item))return false;
       slots[index]=item===null?null:{id:item.id,name:item.name,count:item.count};
+      notify();return true;
+    },
+    addItem(item,maxStack=20){
+      if(!validItem(item)||!Number.isSafeInteger(maxStack)||maxStack<1)return false;
+      const next=snapshot();
+      let remaining=item.count;
+      for(const slot of next){
+        if(!remaining)break;
+        if(slot?.id!==item.id||slot.count>=maxStack)continue;
+        const amount=Math.min(remaining,maxStack-slot.count);slot.count+=amount;remaining-=amount;
+      }
+      for(let i=0;i<capacity&&remaining;i++){
+        if(next[i]!==null)continue;
+        const amount=Math.min(remaining,maxStack);next[i]={id:item.id,name:item.name,count:amount};remaining-=amount;
+      }
+      if(remaining)return false;
+      for(let i=0;i<capacity;i++)slots[i]=next[i];
       notify();return true;
     },
     subscribe(listener){listeners.add(listener);listener(snapshot());return()=>listeners.delete(listener);}
@@ -24,14 +40,16 @@ function mountInventory(inventory){
   const cells=Array.from({length:inventory.capacity},(_,index)=>{
     const cell=document.createElement('button');cell.type='button';cell.className='bag-slot';cell.setAttribute('aria-pressed','false');
     const name=document.createElement('span');name.className='slot-name';
+    const icon=document.createElement('span');icon.className='slot-berry';icon.setAttribute('aria-hidden','true');
     const quantity=document.createElement('span');quantity.className='slot-quantity';
-    cell.append(name,quantity);grid.append(cell);
+    cell.append(icon,name,quantity);grid.append(cell);
     cell.addEventListener('click',()=>{selected=index;render();});
-    return {cell,name,quantity};
+    return {cell,name,quantity,icon};
   });
   function render(){
     slots.forEach((item,index)=>{
-      const {cell,name,quantity}=cells[index];
+      const {cell,name,quantity,icon}=cells[index];
+      icon.hidden=item?.id!=='berries';
       cell.classList.toggle('occupied',Boolean(item));
       cell.setAttribute('aria-pressed',String(selected===index));
       cell.setAttribute('aria-label','Slot '+(index+1)+': '+(item?item.name+', '+item.count:'empty'));

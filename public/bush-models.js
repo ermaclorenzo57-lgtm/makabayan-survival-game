@@ -46,7 +46,7 @@ export function buildBushVisuals(shrubs,berries,seed){
      const p=add(cluster,add(mul(side,(k-1)*.09*scale),[0,.035+(k%2)*.045*scale,0]));
      branch(tip,p,.0045*scale);
      const radius=(.044+r()*.012)*scale;
-     fruit.push({x:p[0],y:p[1],z:p[2],sx:radius,sy:radius*1.06,sz:radius,color:style.fruit[k]});
+     fruit.push({nodeId:n.id,x:p[0],y:p[1],z:p[2],sx:radius,sy:radius*1.06,sz:radius,color:style.fruit[k]});
     }
    }
   }
