@@ -31,6 +31,16 @@ Status: committed on main; browser acceptance pending.
 - Verified deterministic seed 9327: 34 trees, including 13 inside the former central 20 x 20 reserve; quadrant counts 8, 9, 9, 8; nearest trunk 4.74 units from spawn. JavaScript syntax check passed.
 - Resource harvesting, removable trees and construction are future features. Live browser rendering, collision playtesting and FPS remain unverified.
 
+## v0.1.3 — Spacious survival base and scale balance (2026-12-02)
+Status: committed on main; live browser acceptance pending.
+
+- Research: community Frostborn Camp and LDOE Home wiki pages describe 18 x 18 construction areas; LDOE Home also lists 20 starting pine trees. Gameplay screenshots were used as qualitative visual references only, not exact measurements.
+- Retain 36 x 36 one-unit tiles, 1,296 nominal tile positions. Scale the placeholder character to 64% of its former dimensions (approx. 1.13 units tall instead of 1.76); reduce collision radius to 0.19 and movement speed to 4.3 units/sec.
+- Reduce tree count from 34 to 18, height to 2.8–4.6 units, narrow crowns and trunks, increase minimum spacing to 4.3 units. Reduce rock/shrub and grass placement attempts and sizes. No large empty central reserve.
+- Widen the default orthographic view from 9 to 10.5 half-height and allow zoom up to 17.
+- Numeric checks: exactly 18 trees, six in the former central 20 x 20 area, quadrant counts 5/5/4/4, minimum actual trunk spacing 4.70 units, nearest trunk 4.74 units from spawn. JS syntax passed. No rendered browser screenshot or FPS testing yet.
+- This is an original provisional scale standard, not a claim to match another game's physical world units. Future character, furniture and floor assets should follow the same tile-relative dimensions; construction grid is not implemented.
+
 ## Deploy
 Cloudflare Pages > import existing Git repository > makabayan-survival-game.
 Production branch main; framework None; build command exit 0; output directory public; root directory repository root; no environment variables.
