@@ -1,3 +1,4 @@
+import {ITEM_NAMES,renderItemIcon} from './item-icons.js';
 // Inventory state and HUD. Gathering and persistence are intentionally separate.
 export function createInventory(){
   const capacity=16, slots=Array(capacity).fill(null), listeners=new Set();
@@ -40,7 +41,7 @@ function mountInventory(inventory){
   const cells=Array.from({length:inventory.capacity},(_,index)=>{
     const cell=document.createElement('button');cell.type='button';cell.className='bag-slot';cell.setAttribute('aria-pressed','false');
     const name=document.createElement('span');name.className='slot-name';
-    const icon=document.createElement('span');icon.className='slot-berry';icon.setAttribute('aria-hidden','true');
+    const icon=document.createElement('span');icon.className='slot-resource';icon.setAttribute('aria-hidden','true');
     const quantity=document.createElement('span');quantity.className='slot-quantity';
     cell.append(icon,name,quantity);grid.append(cell);
     cell.addEventListener('click',()=>{selected=index;render();});
@@ -50,8 +51,7 @@ function mountInventory(inventory){
     slots.forEach((item,index)=>{
       const {cell,name,quantity,icon}=cells[index];
       icon.hidden=!item;
-      icon.className='slot-resource slot-'+(item?.id||'empty');
-      icon.textContent=item?ITEM_GLYPHS[item.id]||'◆':'';
+      renderItemIcon(icon,item?.id);
       cell.classList.toggle('occupied',Boolean(item));
       cell.setAttribute('aria-pressed',String(selected===index));
       cell.setAttribute('aria-label','Slot '+(index+1)+': '+(item?item.name+', '+item.count:'empty'));
@@ -60,6 +60,8 @@ function mountInventory(inventory){
       quantity.textContent=item&&item.count>1?String(item.count):'';
     });
     const item=slots[selected];
+    const detailIcon=document.getElementById('bag-detail-icon');
+    if(detailIcon){renderItemIcon(detailIcon,item?.id);detailIcon.hidden=!item;}
     const hold=document.getElementById('bag-hold');hold.disabled=!item;hold.textContent=item&&heldId===item.id?'Unequip':'Hold item';
     title.textContent=selected<0?'No item selected':item?item.name:'Empty slot';
     info.textContent=selected<0?'Select a backpack slot to inspect its contents.':item?'Quantity: '+item.count:'This slot is available for gathered items.';
@@ -89,19 +91,18 @@ function mountInventory(inventory){
 }
 
 export const inventory=createInventory();
-const ITEM_GLYPHS={berries:'',wood:'▰',stone:'◆',axe:'🪓',pickaxe:'⛏'};
 let heldId=null;
 export function holdItem(id){
  const item=inventory.snapshot().find(i=>i?.id===id);
  heldId=item?.id||null;
  if(typeof document!=='undefined'){
   const slot=document.getElementById('held-item');
-  if(slot){slot.querySelector('.held-icon').textContent=item?ITEM_GLYPHS[item.id]|| (item.id==='berries'?'●':'◆'):'◇';slot.querySelector('.held-name').textContent=item?.name||'Empty hand';}
+  if(slot){renderItemIcon(slot.querySelector('.held-icon'),item?.id);slot.querySelector('.held-name').textContent=item?.name||'Empty hand';slot.classList.toggle('is-empty',!item);slot.setAttribute('aria-label',item?'Held item: '+item.name+'; open inventory':'Empty hand; open inventory');}
   document.dispatchEvent(new Event('held-item-change'));
  }
 }
-inventory.setSlot(0,{id:'axe',name:'Axe',count:1});
-inventory.setSlot(1,{id:'pickaxe',name:'Pickaxe',count:1});
+inventory.setSlot(0,{id:'axe',name:ITEM_NAMES.axe,count:1});
+inventory.setSlot(1,{id:'pickaxe',name:ITEM_NAMES.pickaxe,count:1});
 if(typeof document!=='undefined'){
  mountInventory(inventory);holdItem(null);
  document.getElementById('held-item').addEventListener('click',()=>document.getElementById('bag-toggle').click());

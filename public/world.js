@@ -4,6 +4,7 @@ import {buildBushVisuals} from './bush-models.js';
 import {inventory} from './inventory.js';
 import {nearestResource,harvestResource,RESOURCE_RULES,findGatherPath} from './gathering.js';
 import {holdItem} from './inventory.js';
+import {ITEM_NAMES} from './item-icons.js';
 const SIZE=36, HALF=SIZE/2, STEP=.5, WATER=-0.75, SEED=9327;
 const BUILD_TILE=1, SPAWN_CLEAR=2.5, SPAWN_X=0, SPAWN_Z=0;
 const PLAYER_SCALE=.64, PLAYER_RADIUS=.19, PLAYER_SPEED=4.3, TREE_LIMIT=18; // 36 x 36 one-unit tiles; construction is not implemented yet.
@@ -372,7 +373,7 @@ function pickup(){
   path=[];
  }
  if(result.status==='full'||result.status==='missing_tool')setAuto(false);
- message(result.status==='full'?'Not enough inventory space':result.status==='missing_tool'?'Need '+result.rule.tool:result.status==='working'?result.rule.label+' '+result.hits+'/'+result.rule.hits:'+'+result.count+' '+result.rule.name);
+ message(result.status==='full'?'Not enough inventory space':result.status==='missing_tool'?'Need '+(ITEM_NAMES[result.rule.tool]||result.rule.tool):result.status==='working'?result.rule.label+' '+result.hits+'/'+result.rule.hits:'+'+result.count+' '+result.rule.name);
  updateGather();
 }
 function autoStep(dt){
