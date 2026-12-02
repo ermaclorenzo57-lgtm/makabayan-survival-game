@@ -46,7 +46,7 @@ export function createInventory(capacity=16){
   commit(next,map);return true;
  }
  function sort(){
-  const order=['axe','pickaxe','hoe','watering_can','chest','chest2','woodbench','campfire','tanning_table','stone_table','spear','water_pouch','wood','plank','rock','cut_stone','ragged_fabric','coal','animal_hide','leather_strips','berries','raw_meat','cooked_meat'],rank=id=>{const i=order.indexOf(id);return i<0?order.length:i;};
+  const order=['axe','pickaxe','hoe','watering_can','chest','chest2','woodbench','campfire','tanning_table','stone_table','spear','water_pouch','water_pouch_full','wood','plank','rock','cut_stone','ragged_fabric','coal','animal_hide','leather_strips','berries','raw_meat','cooked_meat'],rank=id=>{const i=order.indexOf(id);return i<0?order.length:i;};
   const sorted=snapshot().map((item,index)=>({item,index})).filter(e=>e.item).sort((a,b)=>rank(a.item.id)-rank(b.item.id)||a.item.name.localeCompare(b.item.name)||a.index-b.index);
   const next=Array(capacity).fill(null),map=Array(capacity).fill(-1);let cursor=0;
   for(const {item,index} of sorted){let dest=-1;if(stackable(item)&&cursor&&next[cursor-1]?.id===item.id&&next[cursor-1].count<20){const n=Math.min(item.count,20-next[cursor-1].count);next[cursor-1].count+=n;item.count-=n;dest=cursor-1;}if(item.count){dest=cursor;next[cursor++]=item;}map[index]=dest;}
@@ -58,6 +58,7 @@ export function createInventory(capacity=16){
   transferAll(target){let moved=0;if(target&&target!==api)for(let index=0;index<capacity;index++){const item=slots[index];if(!item)continue;let count=item.count;if(stackable(item)){const space=target.snapshot().reduce((n,s)=>n+(s===null?20:s.id===item.id?Math.max(0,20-s.count):0),0);count=Math.min(count,space);}if(count>0&&api.transferTo(index,target,count))moved+=count;}return {moved,remaining:slots.reduce((n,i)=>n+(i?.count||0),0)};},
   restore(saved){if(!Array.isArray(saved)||saved.length!==capacity)return false;const next=[];for(const entry of saved){if(entry===null){next.push(null);continue;}if(!entry||!Object.hasOwn(ITEM_NAMES,entry.id)||entry.count>20)return false;const item=normalize({...entry,name:ITEM_NAMES[entry.id]});if(!item)return false;next.push(item);}commit(next);return true;},
   setSlot(i,item){if(!validIndex(i))return false;const n=item===null?null:normalize(item);if(item!==null&&!n)return false;const next=snapshot();next[i]=n;commit(next);return true;},
+  exchangeOne(index,expected,replacement=null){if(!validIndex(index)||slots[index]?.id!==expected)return false;const next=snapshot(),item=next[index];item.count--;if(!item.count)next[index]=null;if(replacement&&!insert(next,{id:replacement.id,name:ITEM_NAMES[replacement.id],count:1}))return false;commit(next);return true;},
   addItems(items){const next=snapshot();for(const item of items)if(!insert(next,item,20))return false;commit(next);return true;},
   addItem(item,maxStack=20){const next=snapshot();if(!insert(next,item,maxStack))return false;commit(next);return true;},
   craftStatus(id){return planCraft(id).status;},
@@ -79,7 +80,7 @@ function mountInventory(inventory){
   const lorePanel=document.getElementById('bag-lore'),category=document.getElementById('bag-item-category'),description=document.getElementById('bag-item-lore'),use=document.getElementById('bag-item-use');
   if(!button||!panel||!grid||!close||!title||!info||!lorePanel||!category||!description||!use)return;
   let selected=-1,slots=inventory.snapshot(),drag=null,suppressClick=false;
-  const handDrop=document.getElementById('bag-hand-drop'),placeItem=document.getElementById('bag-place');
+  const handDrop=document.getElementById('bag-hand-drop'),placeItem=document.getElementById('bag-place'),useItem=document.getElementById('bag-consume');
   const placeable=id=>['chest','chest2','woodbench','campfire','tanning_table','stone_table'].includes(id);
   const ghost=document.createElement('div');ghost.className='bag-drag-ghost';ghost.hidden=true;panel.append(ghost);
   const cells=Array.from({length:inventory.capacity},(_,index)=>{
@@ -110,7 +111,7 @@ function mountInventory(inventory){
     const item=slots[selected];
     const detailIcon=document.getElementById('bag-detail-icon');
     if(detailIcon){renderItemIcon(detailIcon,item?.id);detailIcon.hidden=!item;}
-    const hold=document.getElementById('bag-hold');placeItem.hidden=!placeable(item?.id);placeItem.disabled=placeItem.hidden;hold.disabled=!item;hold.textContent=item&&heldIndex===selected?'Unequip':'Hold item';
+    const hold=document.getElementById('bag-hold');useItem.hidden=!['berries','cooked_meat','water_pouch','water_pouch_full'].includes(item?.id);useItem.disabled=useItem.hidden;useItem.textContent=item?.id==='water_pouch'?'Fill waterskin':item?.id==='water_pouch_full'?'Drink':'Eat';placeItem.hidden=!placeable(item?.id);placeItem.disabled=placeItem.hidden;hold.disabled=!item;hold.textContent=item&&heldIndex===selected?'Unequip':'Hold item';
     for(const b of document.querySelectorAll('[data-assign-quick]')){const n=Number(b.dataset.assignQuick),ref=quickSlots.get(n,slots);b.disabled=!item;b.setAttribute('aria-pressed',String(ref?.index===selected));b.textContent=ref?.index===selected?'Clear '+(n+1):heldIndex===selected?'Stow '+(n+1):'Slot '+(n+1);b.title=ref?ref.item.name:'Unassigned';}
     title.textContent=selected<0?'No item selected':item?item.name:'Empty slot';
     info.textContent=selected<0?'Select a backpack slot to inspect its contents.':item?(item.id==='watering_can'?'Water: '+item.water+' / '+WATER_CAPACITY:toolMax(item.id)?'Durability: '+item.durability+' / '+toolMax(item.id):'Quantity: '+item.count):'This slot is available for gathered items.';
@@ -127,6 +128,7 @@ function mountInventory(inventory){
   document.getElementById('bag-sort').addEventListener('click',()=>inventory.sort());
   handDrop.addEventListener('click',()=>{if(suppressClick){suppressClick=false;return;}if(slots[selected])holdSlot(heldIndex===selected?-1:selected);else if(heldIndex>=0)holdSlot(-1);});
   inventory.subscribe((next,remap)=>{if(remap&&selected>=0)selected=remap[selected]??-1;slots=next;render();});
+  useItem.addEventListener('click',()=>{const item=slots[selected];if(item&&!useItem.hidden)document.dispatchEvent(new CustomEvent('inventory-consume',{detail:{index:selected,id:item.id}}));});
   placeItem.addEventListener('click',()=>{const id=slots[selected]?.id;if(!placeable(id))return;panel.close();document.dispatchEvent(new CustomEvent('inventory-place',{detail:id}));});
   document.getElementById('bag-hold').addEventListener('click',()=>{const item=slots[selected];if(item)holdSlot(heldIndex===selected?-1:selected);});
   document.addEventListener('held-item-change',render);

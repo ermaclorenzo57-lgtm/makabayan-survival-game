@@ -9,6 +9,7 @@ export const ITEM_ICONS=Object.freeze({
   "woodbench": "./assets/items/woodbench.svg",
   "plank": "./assets/items/plank.svg",
   "water_pouch": "./assets/items/water_pouch.svg",
+  "water_pouch_full": "./assets/items/water_pouch_full.svg",
   "ragged_fabric": "./assets/items/ragged_fabric.svg",
   "raw_meat": "./assets/items/raw_meat.svg",
   "cooked_meat": "./assets/items/cooked_meat.svg",
@@ -24,7 +25,7 @@ export const ITEM_ICONS=Object.freeze({
   "rock": "./assets/items/rock.svg",
   "berries": "./assets/items/berries.svg"
 });
-export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",cut_stone:"Cut Stone",spear:"Thornwood Spear",wood:'Wood',rock:'Rock',berries:'Berries'});
+export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",water_pouch_full:"Filled Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",cut_stone:"Cut Stone",spear:"Thornwood Spear",wood:'Wood',rock:'Rock',berries:'Berries'});
 // Original in-world lore; descriptive flavor is separate from implemented mechanics.
 export const ITEM_LORE=Object.freeze({
   "axe": {
@@ -43,10 +44,11 @@ export const ITEM_LORE=Object.freeze({
   "chest2": {"category":"Furniture","description":"A gilded coffer whose reinforced bands recall the wealthy halls of a vanished age.","use":"Place on a floor in Build Mode. Stores twenty-four stacks. Recipe locked until required materials are implemented; Free Crafting can test it."},
   "woodbench": {"category":"Workstation","description":"A scarred timber table from the age of forgotten carpenters. Patient hands once shaped shelter here while the mist crept between the trees.","use":"Place on a floor in Build Mode. Processes one Wood into one Wooden Plank every ten seconds."},
   "plank": {"category":"Refined material","description":"A carefully squared board, pale beneath its weathered grain. The forest's rough timber becomes the promise of a sturdier home.","use":"Produced at the Woodworking Bench. Store for future advanced recipes and building upgrades."},
-  "water_pouch": {"category":"Container","description":"A weathered pouch carried by wanderers through the mist.","use":"Crafted empty. The broken pump cannot refill it yet."},
+  "water_pouch": {"category":"Container","description":"A weathered pouch carried by wanderers through the mist.","use":"Fill at the fictional woodland spring beside the pond. The broken pump cannot refill it yet."},
   "ragged_fabric": {"category":"Material","description":"Frayed canvas left by a vanished caravan.","use":"Salvage from abandoned cloth bundles and the caravan cart."},
-  "raw_meat": {"category":"Food ingredient","description":"A precious provision from the woodland deer.","use":"Cook at an Ember Hearth. Eating is not yet implemented."},
-  "cooked_meat": {"category":"Prepared food","description":"A simple meal from the hearth of a forgotten home.","use":"Prepared at an Ember Hearth; eating is not yet implemented."},
+  "water_pouch_full": {"category":"Drink","description":"A waterskin filled at the woodland spring.","use":"Drink to restore 35 thirst points; returns an empty waterskin."},
+  "raw_meat": {"category":"Food ingredient","description":"A precious provision from the woodland deer.","use":"Cook at an Ember Hearth before eating."},
+  "cooked_meat": {"category":"Prepared food","description":"A simple meal from the hearth of a forgotten home.","use":"Eat to restore 30 character hunger points."},
   "coal": {"category":"Fuel material","description":"Brittle charcoal left by the embers of old timber.","use":"Produced at an Ember Hearth for future fuel recipes."},
   "campfire": {"category":"Workstation","description":"Weathered stones shelter a small bed of embers.","use":"Place on clear dry ground or a floor. Cook venison or make charcoal."},
   "animal_hide": {"category":"Material","description":"A rough hide from the woodland deer.","use":"Process at the Tanner's Workbench."},
@@ -68,7 +70,7 @@ export const ITEM_LORE=Object.freeze({
   "berries": {
     "category": "Wild food",
     "description": "Crimson fruit that ripens beneath the shadow of the woodland. In a land where even dawn seems reluctant to arrive, its color is a fragile reminder of life.",
-    "use": "Gathered from berry bushes. Eating is not yet available."
+    "use": "Eat to restore 8 character hunger and 4 thirst points. Bushes regrow after a short interval."
   }
 });
 export function getItemLore(id){return Object.hasOwn(ITEM_LORE,id)?ITEM_LORE[id]:null;}
