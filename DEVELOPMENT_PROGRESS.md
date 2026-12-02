@@ -301,6 +301,9 @@ Status: inventory source prepared and committed with this checkpoint; live brows
 - References: official LDOE https://kefirgames.helpshift.com/hc/en/5-last-day-on-earth/faq/109-where-can-i-get-charcoal/ and Frostborn https://kefirgames.helpshift.com/hc/en/6-frostborn/faq/194-how-to-light-a-campfire/ and https://kefirgames.helpshift.com/hc/en/6-frostborn/faq/211-where-to-find-charcoal/ confirm separate fuel/cooking/charcoal stations; Frostborn https://frostborn-coop-survival.fandom.com/wiki/Tanning_Rack supports hide processing. Other features and durations are original owner-directed choices, not exact reference parity. Procedural geometry prototype, no external model or audio. Browser and deployment unverified.
 - Validation: actual module tests for recipes, atomic deer rewards, station timers, collection and relocation, protected demolition, legacy/new saves, changed JavaScript syntax. New 3D appearance and live interactions require owner review.
 
+## Development policy update — recipe dependencies and naming
+- Owner authorizes autonomous introduction of missing appropriate virtual crafting materials, including their obtainable sources, registry and save support. Do not force unsuitable ingredients; retain explicit locks for unavailable progression, preserve existing saves and avoid cyclic dependencies. Original recognizable dark-medieval naming is mandatory where appropriate. Carriage is intended as a persistent late-game repairable landmark, not a disposable resource. Gameplay changes for wildlife, compact crafting and carriage behavior remain pending in this checkpoint; this is a documentation-only commit.
+
 ## Deploy
 Cloudflare Pages > import existing Git repository > makabayan-survival-game.
 Production branch main; framework None; build command exit 0; output directory public; root directory repository root; no environment variables.
