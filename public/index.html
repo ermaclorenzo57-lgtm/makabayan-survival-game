@@ -46,11 +46,18 @@
 .slot-berry:before{content:'';position:absolute;left:40%;top:-14%;width:65%;height:32%;background:#6b8450;border-radius:100% 0;transform:rotate(-24deg)}
 .bag-slot.occupied .slot-name{align-self:end;margin-bottom:5px;padding-right:10px}
 @media(pointer:coarse){#gather{right:16px;bottom:max(36px,env(safe-area-inset-bottom));min-height:58px}#gather kbd{display:none}#gather-toast{bottom:172px}}
+
+#auto-gather,#held-item{position:absolute;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:64px;min-height:64px;padding:6px 9px;border:1px solid #a39169;background:linear-gradient(#3a4234,#1e251e);box-shadow:0 4px 12px #0009;color:#ded2b3}
+#auto-gather{left:20px;bottom:max(34px,env(safe-area-inset-bottom))}#auto-gather svg{width:28px;height:28px}#auto-gather span{font-size:10px;letter-spacing:1px}
+#auto-gather[aria-pressed=true]{background:#536747;border-color:#c5d5a3;color:#e2f1ca}
+#held-item{right:22px;bottom:max(122px,calc(env(safe-area-inset-bottom) + 90px));width:76px}.held-icon{font-size:25px;line-height:1.15}.held-name{font-size:10px;white-space:nowrap}
+.slot-resource{position:absolute;top:10%;font-size:clamp(17px,4vw,34px);line-height:1.1;color:#b6a17c}.slot-resource[hidden]{display:none}.slot-stone{color:#aaa9a0}.slot-wood{color:#94704b}.slot-berries{width:38%;aspect-ratio:1;background:radial-gradient(circle at 30% 24%,#e68b7b,#b94a49 25%,#741d32 70%);border-radius:45%;box-shadow:-8px 5px 0 -1px #8d3041,8px 5px 0 -1px #9c3545}
+@media(pointer:coarse){#auto-gather{bottom:max(188px,calc(env(safe-area-inset-bottom) + 156px));left:20px}#held-item{right:16px;bottom:max(104px,calc(env(safe-area-inset-bottom) + 72px))}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head>
 <body>
-<div id="hud"><h1>MAKABAYAN</h1><small>SURVIVAL • WOODLAND / 0.1.13</small><div id="info">Loading terrain…</div></div>
+<div id="hud"><h1>MAKABAYAN</h1><small>SURVIVAL • WOODLAND / 0.1.14</small><div id="info">Loading terrain…</div></div>
 <div id="settings"><button id="quality">Quality: High</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div>
 <canvas id="map" width="160" height="160" aria-label="Woodland minimap"></canvas>
 <aside id="bag" aria-label="Backpack">
@@ -64,15 +71,17 @@
     <section aria-labelledby="bag-storage-title"><h3 id="bag-storage-title" class="bag-section-title">Backpack</h3><div id="bag-grid" role="group" aria-label="Sixteen backpack slots"></div></section>
     <section class="bag-details" aria-label="Selected item" aria-live="polite">
       <div class="bag-detail-mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M20 5 35 13v15L20 36 5 28V13zM5 13l15 9 15-9M20 22v14M12 9l15 9"/></svg></div>
-      <h3 id="bag-item-title">No item selected</h3><p id="bag-item-info">Select a backpack slot to inspect its contents.</p>
+      <h3 id="bag-item-title">No item selected</h3><p id="bag-item-info">Select a backpack slot to inspect its contents.</p><button id="bag-hold" type="button" disabled>Hold item</button>
     </section>
   </div>
   <footer class="bag-footer">B / Esc to close • Select a slot to inspect</footer>
 </dialog>
 <div id="pad"><span></span><button data-key="w" aria-label="Move up">↑</button><span></span><button data-key="a" aria-label="Move left">←</button><span></span><button data-key="d" aria-label="Move right">→</button><span></span><button data-key="s" aria-label="Move down">↓</button></div>
+<button id="auto-gather" type="button" aria-pressed="false" title="Toggle auto gathering (G)"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M25 12a10 10 0 0 0-17-4L5 12m0-7v7h7m-5 8a10 10 0 0 0 17 4l3-4m0 7v-7h-7"/></svg><span>AUTO</span></button>
+<button id="held-item" type="button" title="Open inventory to select held item"><span class="held-icon">◇</span><span class="held-name">Empty hand</span></button>
 <button id="gather" type="button" hidden disabled aria-label="Gather berries nearby"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18l4 4 2-12c.3-3 3-3 3 0v7l2-8c.5-2 3-2 3 1v7l2-5c1-2 3-1 3 1v8c0 5-3 8-7 8h-3c-4 0-5-3-7-5l-5-5c-2-2 0-4 3-1z"/></svg><span>Gather</span><kbd>E</kbd></button>
 <div id="gather-toast" role="status" hidden></div>
-<div id="hint">WASD / arrows • E gather • B bag • Wheel zoom</div><div id="err" role="alert"></div>
+<div id="hint">WASD / arrows • E interact • G auto • B bag • Wheel zoom</div><div id="err" role="alert"></div>
 <script type="module" src="./inventory.js"></script>
 <script type="module">
 import('./world.js').catch(e=>{const el=document.getElementById('err');el.style.display='block';el.textContent='Unable to load the 3D world. Check WebGL 2 support and internet connection, then reload. '+e.message;});

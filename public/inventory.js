@@ -49,7 +49,9 @@ function mountInventory(inventory){
   function render(){
     slots.forEach((item,index)=>{
       const {cell,name,quantity,icon}=cells[index];
-      icon.hidden=item?.id!=='berries';
+      icon.hidden=!item;
+      icon.className='slot-resource slot-'+(item?.id||'empty');
+      icon.textContent=item?ITEM_GLYPHS[item.id]||'◆':'';
       cell.classList.toggle('occupied',Boolean(item));
       cell.setAttribute('aria-pressed',String(selected===index));
       cell.setAttribute('aria-label','Slot '+(index+1)+': '+(item?item.name+', '+item.count:'empty'));
@@ -58,10 +60,13 @@ function mountInventory(inventory){
       quantity.textContent=item&&item.count>1?String(item.count):'';
     });
     const item=slots[selected];
+    const hold=document.getElementById('bag-hold');hold.disabled=!item;hold.textContent=item&&heldId===item.id?'Unequip':'Hold item';
     title.textContent=selected<0?'No item selected':item?item.name:'Empty slot';
     info.textContent=selected<0?'Select a backpack slot to inspect its contents.':item?'Quantity: '+item.count:'This slot is available for gathered items.';
   }
   inventory.subscribe(next=>{slots=next;render();});
+  document.getElementById('bag-hold').addEventListener('click',()=>{const item=slots[selected];if(item)holdItem(heldId===item.id?null:item.id);});
+  document.addEventListener('held-item-change',render);
   function open(){
     if(panel.open)return;
     selected=-1;render();panel.showModal();button.setAttribute('aria-expanded','true');
@@ -84,4 +89,20 @@ function mountInventory(inventory){
 }
 
 export const inventory=createInventory();
-if(typeof document!=='undefined')mountInventory(inventory);
+const ITEM_GLYPHS={berries:'',wood:'▰',stone:'◆',axe:'🪓',pickaxe:'⛏'};
+let heldId=null;
+export function holdItem(id){
+ const item=inventory.snapshot().find(i=>i?.id===id);
+ heldId=item?.id||null;
+ if(typeof document!=='undefined'){
+  const slot=document.getElementById('held-item');
+  if(slot){slot.querySelector('.held-icon').textContent=item?ITEM_GLYPHS[item.id]|| (item.id==='berries'?'●':'◆'):'◇';slot.querySelector('.held-name').textContent=item?.name||'Empty hand';}
+  document.dispatchEvent(new Event('held-item-change'));
+ }
+}
+inventory.setSlot(0,{id:'axe',name:'Axe',count:1});
+inventory.setSlot(1,{id:'pickaxe',name:'Pickaxe',count:1});
+if(typeof document!=='undefined'){
+ mountInventory(inventory);holdItem(null);
+ document.getElementById('held-item').addEventListener('click',()=>document.getElementById('bag-toggle').click());
+}

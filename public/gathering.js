@@ -17,3 +17,45 @@ export function gatherBerry(nodes,position,inventory,radius=1.45){
   node.ripe=false;node.quantity=0;
   return {status:'picked',node,count};
 }
+
+export const RESOURCE_RULES={"tree":{"label":"Chop","id":"wood","name":"Wood","tool":"axe","hits":3},"stone":{"label":"Mine","id":"stone","name":"Stone","tool":"pickaxe","hits":3},"berry_bush":{"label":"Gather","id":"berries","name":"Berries","tool":null,"hits":1}};
+export function nearestResource(nodes,position,radius=1.45){
+ let nearest=null,best=radius*radius;
+ for(const n of nodes){if(!n.ripe||n.quantity<1||!RESOURCE_RULES[n.type])continue;const d=(n.x-position.x)**2+(n.z-position.z)**2;if(d<=best){best=d;nearest=n;}}
+ return nearest;
+}
+export function harvestResource(nodes,position,inventory,radius=1.45){
+ const node=nearestResource(nodes,position,radius);
+ if(!node)return {status:'out_of_range'};
+ const rule=RESOURCE_RULES[node.type];
+ if(rule.tool&&!inventory.snapshot().some(item=>item?.id===rule.tool))return {status:'missing_tool',node,rule};
+ if((node.hits||0)+1<rule.hits){node.hits=(node.hits||0)+1;return {status:'working',node,rule,hits:node.hits};}
+ const count=node.quantity;
+ if(!inventory.addItem({id:rule.id,name:rule.name,count},20))return {status:'full',node,rule};
+ node.hits=rule.hits;node.ripe=false;node.quantity=0;
+ return {status:'picked',node,rule,count};
+}
+export function findGatherPath(position,nodes,openAt,half=18,step=.5,radius=1.45){
+ const live=nodes.filter(n=>n.ripe&&n.quantity>0);
+ if(!live.length)return null;
+ if(nearestResource(live,position,radius))return [];
+ const segment=(a,b)=>{const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.12));for(let i=1;i<=n;i++)if(!openAt(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false;return true;};
+ const width=Math.round(half*2/step)+1,point=i=>({x:(i%width)*step-half,z:Math.floor(i/width)*step-half});
+ const parent=new Int32Array(width*width);parent.fill(-2);const queue=[];
+ const sx=Math.round((position.x+half)/step),sz=Math.round((position.z+half)/step);
+ for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
+  const x=sx+dx,z=sz+dz;if(x<0||z<0||x>=width||z>=width)continue;
+  const idx=z*width+x,p=point(idx);if(segment(position,p)){parent[idx]=-1;queue.push(idx);}
+ }
+ for(let q=0;q<queue.length;q++){
+  const idx=queue[q],p=point(idx);
+  if(nearestResource(live,p,radius)){const path=[];for(let k=idx;k>=0;k=parent[k])path.push(point(k));return path.reverse();}
+  const x=idx%width,z=Math.floor(idx/width);
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const nx=x+dx,nz=z+dz;if(nx<0||nz<0||nx>=width||nz>=width)continue;
+   const next=nz*width+nx;if(parent[next]!==-2||!segment(p,point(next)))continue;
+   parent[next]=idx;queue.push(next);
+  }
+ }
+ return null;
+}
