@@ -60,6 +60,15 @@ Status: committed on main; browser acceptance pending.
 - Numeric checks: tree variant counts 5/5/4/4, berry variants 2 each, 120 fruit instances retained, all tested transforms finite, syntax parsed successfully. Live rendering, lighting readability and FPS still pending.
 - Interpreted request for "kinda black" as dark charcoal bark and subdued foliage rather than pure black silhouettes. Cloudflare settings unchanged.
 
+## v0.1.6 — Dark fantasy terrain (2026-12-02)
+Status: committed on main; live browser acceptance pending.
+
+- Muted moss greens, damp brown soil, dead grass patches and softer irregular paths; periodic procedural microtexture shared by diffuse and bump maps.
+- Cooler ambient light, subdued warm sunlight, denser gray-green distance fog and dark pond water. Kept exposure moderate for resource readability.
+- Added nonblocking instanced gravel and fallen leaf litter using an independent random seed. Terrain height, resource placement, player scale, existing 18 trees and 8 berry bushes unchanged.
+- JavaScript syntax parsed successfully; actual browser appearance, contrast, FPS and mobile acceptance remain untested.
+- Cloudflare configuration unchanged.
+
 ## Deploy
 Cloudflare Pages > import existing Git repository > makabayan-survival-game.
 Production branch main; framework None; build command exit 0; output directory public; root directory repository root; no environment variables.
