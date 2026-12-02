@@ -3,11 +3,10 @@ export const ITEM_ICONS=Object.freeze({
   "axe": "./assets/items/axe.svg",
   "pickaxe": "./assets/items/pickaxe.svg",
   "wood": "./assets/items/wood.svg",
-  "stone": "./assets/items/stone.svg",
   "rock": "./assets/items/rock.svg",
   "berries": "./assets/items/berries.svg"
 });
-export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',wood:'Wood',stone:'Stone',rock:'Rock',berries:'Berries'});
+export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',wood:'Wood',rock:'Rock',berries:'Berries'});
 // Original in-world lore; descriptive flavor is separate from implemented mechanics.
 export const ITEM_LORE=Object.freeze({
   "axe": {
@@ -25,15 +24,10 @@ export const ITEM_LORE=Object.freeze({
     "description": "Weathered timber from a forest that has outlived its settlements. Even when the mist swallows the road, its grain remembers the warmth of a home.",
     "use": "Collected from trees and fallen logs."
   },
-  "stone": {
-    "category": "Resource",
-    "description": "A small fragment worn smooth by rain and countless silent seasons. The old villagers left stones along their paths, hoping the fog would never erase the way home.",
-    "use": "Picked up from the ground."
-  },
   "rock": {
     "category": "Resource",
-    "description": "A heavy fragment torn from the ancient bones of the hills. Its cold, fractured surface holds the silence of a world long buried.",
-    "use": "Obtained by mining boulders."
+    "description": "Fragments of the ancient bones of the hills, scattered by rain or freed from the earth. Their cold, fractured surfaces hold the silence of a world long buried.",
+    "use": "Picked up from the ground or obtained by mining boulders. Used in starter crafting recipes."
   },
   "berries": {
     "category": "Wild food",

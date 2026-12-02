@@ -29,7 +29,7 @@ function height(x,z){
  h=mix(-1.7,h,smooth(.65,1.22,lake(x,z)));
  return h;
 }
-const scene=new T.Scene();scene.background=new T.Color(0x586563);scene.fog=new T.FogExp2(0x586563,.016);
+const scene=new T.Scene();scene.background=new T.Color(0x586563);scene.fog=new T.Fog(0x586563,104,170); // Camera-depth haze beyond the playable map; boundary mist is separate.
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;document.body.prepend(renderer.domElement);
 const hemisphere=new T.HemisphereLight(0xb2c4d1,0x51463b,1.65);scene.add(hemisphere);
 const sun=new T.DirectionalLight(0xe5d9c1,1.9);sun.position.set(-34,55,-22);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=1;sun.shadow.camera.far=120;sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;scene.add(sun,sun.target);
@@ -289,21 +289,21 @@ for(const rock of rocks){
  if(collider)collider.r=rock.boulderRadius;
  else colliders.push({x:rock.x,z:rock.z,r:rock.boulderRadius,node:rock});
 }
-const looseStones=[],looseLogs=[],pickupRand=random(SEED+4137);
+const looseRocks=[],looseLogs=[],pickupRand=random(SEED+4137);
 function placePickups(type,list,target){
  for(let attempt=0;attempt<2500&&list.length<target;attempt++){
   const x=(pickupRand()-.5)*(SIZE-3),z=(pickupRand()-.5)*(SIZE-3),y=height(x,z);
   if(lake(x,z)<1.4||y<WATER+.25||clearing(x,z)<1.6)continue;
   if(colliders.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.7))continue;
-  if([...shrubs,...berryBushes,...looseStones,...looseLogs].some(n=>Math.hypot(x-n.x,z-n.z)<1.15))continue;
+  if([...shrubs,...berryBushes,...looseRocks,...looseLogs].some(n=>Math.hypot(x-n.x,z-n.z)<1.15))continue;
   const ry=pickupRand()*Math.PI*2;
   list.push({id:type+'-'+list.length,type,x,y,z,ry,ripe:true,quantity:1,hits:0,visuals:[],variant:list.length%3});
  }
 }
-placePickups('stone',looseStones,12);
+placePickups('loose_rock',looseRocks,12);
 placePickups('loose_log',looseLogs,10);
 for(let kind=0;kind<3;kind++){
- const group=looseStones.filter(p=>p.variant===kind);
+ const group=looseRocks.filter(p=>p.variant===kind);
  if(!group.length)continue;
  const mesh=batch(rockShape(ROCK_STYLES[kind],SEED+601+kind),angularStone,group.map(p=>({x:p.x,y:p.y+.035,z:p.z,sx:[.22,.27,.31][kind],sy:[.18,.21,.15][kind],sz:.2,ry:p.ry})),false);
  group.forEach((node,index)=>node.visuals.push({mesh,index}));
@@ -409,7 +409,7 @@ const mapCoord=v=>(v+HALF)*MAP_SCALE;
 for(let z=0;z<MAP_PIX;z++)for(let x=0;x<MAP_PIX;x++){const wx=(x+.5)/MAP_SCALE-HALF,wz=(z+.5)/MAP_SCALE-HALF,y=height(wx,wz);bc.fillStyle=y<WATER?'#48635f':('#'+colorAt(wx,wz,y).getHexString());bc.fillRect(x,z,1,1)}
 bc.strokeStyle='#b4bb94';bc.lineWidth=1.5;bc.setLineDash([4,3]);bc.strokeRect(3,3,MAP_PIX-6,MAP_PIX-6);bc.setLineDash([]);
 const gatherButton=document.getElementById('gather'),gatherToast=document.getElementById('gather-toast');
-const resources=[...trunks,...rocks,...berryBushes,...looseStones,...looseLogs],autoButton=document.getElementById('auto-gather');
+const resources=[...trunks,...rocks,...berryBushes,...looseRocks,...looseLogs],autoButton=document.getElementById('auto-gather');
 let toastUntil=0,lastHarvest=-Infinity,auto=false,path=[];
 const gatherLabel=gatherButton.querySelector('span');
 function message(s){gatherToast.textContent=s;gatherToast.hidden=false;toastUntil=performance.now()+2000;}
@@ -467,7 +467,7 @@ const timeHUD=document.getElementById('world-time'),timeText=document.getElement
 const colorA=new T.Color(),colorB=new T.Color();
 function updateLighting(time){
  const s=lightingAt(time.hour),blend=(color,k)=>color.copy(colorA.setHex(s.a[k])).lerp(colorB.setHex(s.b[k]),s.mix);
- blend(scene.background,'sky');scene.fog.color.copy(scene.background);scene.fog.density=s.fog;
+ blend(scene.background,'sky');scene.fog.color.copy(scene.background);scene.fog.near=s.fogNear;scene.fog.far=s.fogFar;
  blend(hemisphere.color,'ambient');blend(hemisphere.groundColor,'ground');hemisphere.intensity=s.hemi;
  blend(sun.color,'key');sun.intensity=s.direct;
  sun.target.position.set(focus.x,0,focus.z);sun.position.set(focus.x+s.x,s.y,focus.z+s.z);
@@ -486,6 +486,6 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
  focus.lerp(player.position,1-Math.exp(-dt*8));desired.copy(focus).add(offset);camera.position.copy(desired);camera.lookAt(focus);
  const time=worldTime(clock.elapsedTime);updateLighting(time);
  renderer.render(scene,camera);
- if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;updateTimeHUD(time);const p=player.position;updateGather();if(!gatherToast.hidden&&performance.now()>toastUntil)gatherToast.hidden=true;ctx.drawImage(base,0,0);ctx.fillStyle='#30452d';for(const t of trunks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),({small:1.15,medium:1.65,large:2.25}[t.sizeTier]||1.4),0,Math.PI*2);ctx.fill()}ctx.fillStyle='#a6a59a';for(const t of rocks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.2,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#d0c9af';for(const t of looseStones){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-.7,mapCoord(t.z)-.7,1.4,1.4)}ctx.fillStyle='#ab8c60';for(const t of looseLogs){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-1.2,mapCoord(t.z)-.6,2.4,1.2)}ctx.fillStyle='#cf6561';for(const t of berryBushes){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);ctx.fill()}ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=zoneDistance(p.x,p.z)<EXIT_BAND?'Zone boundary — world travel not unlocked':clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • 36 × 36 • '+Math.round(p.x)+', '+Math.round(p.z)}
+ if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;updateTimeHUD(time);const p=player.position;updateGather();if(!gatherToast.hidden&&performance.now()>toastUntil)gatherToast.hidden=true;ctx.drawImage(base,0,0);ctx.fillStyle='#30452d';for(const t of trunks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),({small:1.15,medium:1.65,large:2.25}[t.sizeTier]||1.4),0,Math.PI*2);ctx.fill()}ctx.fillStyle='#a6a59a';for(const t of rocks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.2,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#d0c9af';for(const t of looseRocks){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-.7,mapCoord(t.z)-.7,1.4,1.4)}ctx.fillStyle='#ab8c60';for(const t of looseLogs){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-1.2,mapCoord(t.z)-.6,2.4,1.2)}ctx.fillStyle='#cf6561';for(const t of berryBushes){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);ctx.fill()}ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=zoneDistance(p.x,p.z)<EXIT_BAND?'Zone boundary — world travel not unlocked':clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • 36 × 36 • '+Math.round(p.x)+', '+Math.round(p.z)}
 }
 frame();

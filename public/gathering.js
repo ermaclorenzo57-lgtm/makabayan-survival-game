@@ -18,7 +18,7 @@ export function gatherBerry(nodes,position,inventory,radius=1.45){
   return {status:'picked',node,count};
 }
 
-export const RESOURCE_RULES={"tree":{"label":"Chop","id":"wood","name":"Wood","tool":"axe","hits":3},"stone":{"label":"Pick up Stone","id":"stone","name":"Stone","tool":null,"hits":1},"berry_bush":{"label":"Gather","id":"berries","name":"Berries","tool":null,"hits":1},"boulder":{"label":"Mine","id":"rock","name":"Rock","tool":"pickaxe","hits":3},"loose_log":{"label":"Pick up Log","id":"wood","name":"Wood","tool":null,"hits":1}};
+export const RESOURCE_RULES={"tree":{"label":"Chop","id":"wood","name":"Wood","tool":"axe","hits":3},"loose_rock":{"label":"Pick up Rock","id":"rock","name":"Rock","tool":null,"hits":1},"berry_bush":{"label":"Gather","id":"berries","name":"Berries","tool":null,"hits":1},"boulder":{"label":"Mine","id":"rock","name":"Rock","tool":"pickaxe","hits":3},"loose_log":{"label":"Pick up Log","id":"wood","name":"Wood","tool":null,"hits":1}};
 export function nearestResource(nodes,position,radius=1.45){
  let nearest=null,best=radius*radius;
  for(const n of nodes){if(!n.ripe||n.quantity<1||!RESOURCE_RULES[n.type])continue;const d=(n.x-position.x)**2+(n.z-position.z)**2;if(d<=best){best=d;nearest=n;}}
