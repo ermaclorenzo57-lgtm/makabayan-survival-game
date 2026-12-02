@@ -22,40 +22,58 @@ function height(x,z){
  h=mix(-1.7,h,smooth(.65,1.22,lake(x,z)));
  return h;
 }
-const scene=new T.Scene();scene.background=new T.Color(0xb5c4b8);scene.fog=new T.FogExp2(0xb5c4b8,.007);
-const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.prepend(renderer.domElement);
-scene.add(new T.HemisphereLight(0xe4ecdf,0x62523c,2.0));
-const sun=new T.DirectionalLight(0xffe3b6,2.7);sun.position.set(-34,55,-22);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=1;sun.shadow.camera.far=120;sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;scene.add(sun,sun.target);
+const scene=new T.Scene();scene.background=new T.Color(0x586563);scene.fog=new T.FogExp2(0x586563,.016);
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;document.body.prepend(renderer.domElement);
+scene.add(new T.HemisphereLight(0xb2c4d1,0x51463b,1.65));
+const sun=new T.DirectionalLight(0xe5d9c1,1.9);sun.position.set(-34,55,-22);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=1;sun.shadow.camera.far=120;sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;scene.add(sun,sun.target);
+// Damp soil, moss, dead grass and weathered paths blended in world space.
 function colorAt(x,z,y){
- const n=fbm(x*.12+4,z*.12), grass=new T.Color(0x536b3c).lerp(new T.Color(0x829054),n);
- const dirt=new T.Color(0x876d50).lerp(new T.Color(0xb09a73),n);
- const mud=new T.Color(0x6d6350);
- grass.lerp(dirt,(1-smooth(.4,1.15+noise(x*.4,z*.4)*.5,road(x,z)))*.88);
- grass.lerp(dirt,(1-smooth(1,SPAWN_CLEAR+1,clearing(x,z)))*(.18+n*.3));
- grass.lerp(mud,1-smooth(.95,1.24,lake(x,z)));
- return grass.multiplyScalar(.89+noise(x*.7,z*.7)*.2);
+ const n=fbm(x*.15+4,z*.15),fine=fbm(x*.58-4,z*.58+7);
+ const grass=new T.Color(0x3b4832).lerp(new T.Color(0x697052),n);
+ const dirt=new T.Color(0x4d4238).lerp(new T.Color(0x82705a),fine);
+ const mud=new T.Color(0x3d3932),dead=new T.Color(0x73664b);
+ const bare=smooth(.46,.72,fbm(x*.26+18,z*.26-12)+fine*.15);
+ grass.lerp(dead,bare*.62).lerp(dirt,bare*.49);
+ grass.lerp(dirt,(1-smooth(.38,1.22+noise(x*.48,z*.48)*.55,road(x,z)))*.94);
+ grass.lerp(dirt,(1-smooth(.9,SPAWN_CLEAR+1,clearing(x,z)))*(.24+n*.24));
+ grass.lerp(mud,(1-smooth(.92,1.34,lake(x,z)))*.95);
+ return grass.multiplyScalar(.90+fine*.17);
 }
+// Seamless micro-detail with periodic noise; shared bump and diffuse grain.
 function grainTexture(){
- const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d'),r=random(33),img=ctx.createImageData(256,256);
- for(let i=0;i<img.data.length;i+=4){let a=180+Math.floor(r()*75);img.data[i]=img.data[i+1]=img.data[i+2]=a;img.data[i+3]=255}
- ctx.putImageData(img,0,0);const tex=new T.CanvasTexture(c);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(SIZE/5,SIZE/5);tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return tex;
+ const c=document.createElement('canvas');c.width=c.height=256;
+ const ctx=c.getContext('2d'),img=ctx.createImageData(256,256);
+ const wrap=(v,n)=>((v%n)+n)%n;
+ function periodic(u,v,n){
+  const a=u*n,b=v*n,i=Math.floor(a),j=Math.floor(b),fx=smooth(0,1,a-i),fz=smooth(0,1,b-j);
+  const h=(x,z)=>hash(wrap(x,n)+451,wrap(z,n)+711);
+  return mix(mix(h(i,j),h(i+1,j),fx),mix(h(i,j+1),h(i+1,j+1),fx),fz);
+ }
+ for(let z=0;z<256;z++)for(let x=0;x<256;x++){
+  const u=x/256,v=z/256,g=periodic(u,v,12)*.38+periodic(u,v,48)*.38+hash(x+900,z+700)*.24;
+  const a=Math.round(170+85*g),i=(z*256+x)*4;
+  img.data[i]=img.data[i+1]=img.data[i+2]=a;img.data[i+3]=255;
+ }
+ ctx.putImageData(img,0,0);
+ const tex=new T.CanvasTexture(c);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(SIZE/3,SIZE/3);tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return tex;
 }
+const groundGrain=grainTexture();
 const groundGeo=new T.PlaneGeometry(SIZE,SIZE,SIZE/STEP,SIZE/STEP);groundGeo.rotateX(-Math.PI/2);
 const pos=groundGeo.attributes.position,cols=[];
 for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),y=height(x,z);pos.setY(i,y);const c=colorAt(x,z,y);cols.push(c.r,c.g,c.b)}
 groundGeo.setAttribute('color',new T.Float32BufferAttribute(cols,3));groundGeo.computeVertexNormals();
-const ground=new T.Mesh(groundGeo,new T.MeshStandardMaterial({vertexColors:true,map:grainTexture(),roughness:.97}));ground.receiveShadow=true;scene.add(ground);
+const ground=new T.Mesh(groundGeo,new T.MeshStandardMaterial({vertexColors:true,map:groundGrain,bumpMap:groundGrain,bumpScale:.045,roughness:.94}));ground.receiveShadow=true;scene.add(ground);
  // Decorative terrain beyond the base boundary; not part of the playable map.
  const apronGeo=new T.PlaneGeometry(100,100,100,100);apronGeo.rotateX(-Math.PI/2);
  const ap=apronGeo.attributes.position,ac=[];
  for(let i=0;i<ap.count;i++){const x=ap.getX(i),z=ap.getZ(i),ex=clamp(x,-HALF,HALF),ez=clamp(z,-HALF,HALF),d=Math.max(Math.abs(x),Math.abs(z))-HALF;
  const y=height(ex,ez)+smooth(0,8,d)*(noise(x*.09,z*.09)-.5)*2-.035;ap.setY(i,y);
- const c=colorAt(ex,ez,y).lerp(new T.Color(0x52683c),smooth(0,7,d));ac.push(c.r,c.g,c.b);}
+ const c=colorAt(ex,ez,y).lerp(new T.Color(0x424c37),smooth(0,7,d));ac.push(c.r,c.g,c.b);}
  const ai=apronGeo.index.array,keep=[];for(let i=0;i<ai.length;i+=3){const a=ai[i],b=ai[i+1],c=ai[i+2];const x=(ap.getX(a)+ap.getX(b)+ap.getX(c))/3,z=(ap.getZ(a)+ap.getZ(b)+ap.getZ(c))/3;if(Math.abs(x)>=HALF||Math.abs(z)>=HALF)keep.push(a,b,c)}apronGeo.setIndex(keep);
  apronGeo.setAttribute('color',new T.Float32BufferAttribute(ac,3));apronGeo.computeVertexNormals();
  const apron=new T.Mesh(apronGeo,new T.MeshStandardMaterial({vertexColors:true,roughness:1}));apron.receiveShadow=true;scene.add(apron);
 
-const waterGeo=new T.PlaneGeometry(8,7,1,1);waterGeo.rotateX(-Math.PI/2);const water=new T.Mesh(waterGeo,new T.MeshStandardMaterial({color:0x427e79,roughness:.24,metalness:.12,transparent:true,opacity:.83}));water.position.set(13,WATER,-13);water.receiveShadow=true;scene.add(water);
+const waterGeo=new T.PlaneGeometry(8,7,1,1);waterGeo.rotateX(-Math.PI/2);const water=new T.Mesh(waterGeo,new T.MeshStandardMaterial({color:0x354e4b,roughness:.32,metalness:.08,transparent:true,opacity:.89}));water.position.set(13,WATER,-13);water.receiveShadow=true;scene.add(water);
 const dummy=new T.Object3D(),colliders=[];
 function batch(geo,mat,transforms,shadow=true){
  const mesh=new T.InstancedMesh(geo,mat,transforms.length);
@@ -181,8 +199,19 @@ batch(new T.IcosahedronGeometry(1,1),leaves,berryLeaves,false);
 batch(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0xffffff,roughness:.55}),berryFruit,false);
 
 const bladeGeo=new T.BufferGeometry();bladeGeo.setAttribute('position',new T.Float32BufferAttribute([-.11,0,0,.11,0,0,.025,.55,.06,0,0,-.11,0,0,.11,.06,.45,.025],3));bladeGeo.computeVertexNormals();
-for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<SPAWN_CLEAR||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.25+rand()*.75;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0x70864b,0x60743c,0x879759,0x4f683a])})}
+for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<SPAWN_CLEAR||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.25+rand()*.75;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0x586343,0x414d36,0x697353,0x354733])})}
 batch(bladeGeo,new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:1}),grass,false);
+// Sparse ground litter, independent from resource generation and collision.
+const litter=[],gravel=[],detailRand=random(SEED+851);
+for(let i=0;i<430;i++){
+ const x=(detailRand()-.5)*(SIZE-1),z=(detailRand()-.5)*(SIZE-1);
+ if(lake(x,z)<1.25||clearing(x,z)<1.3||height(x,z)<WATER+.25)continue;
+ const y=height(x,z),a=detailRand()*6.28,sz=.035+detailRand()*.08;
+ if(i%4===0)gravel.push({x,y:y+.018,z,sx:sz,sy:sz*.34,sz:sz*.75,ry:a,color:[0x615d54,0x80766a,0x4a4b45][i%3]});
+ else if(road(x,z)>.55)litter.push({x,y:y+.024,z,sx:sz*1.4,sy:.012,sz:sz*.5,ry:a,color:[0x65513d,0x867052,0x544a35,0x5c6043][i%4]});
+}
+batch(new T.IcosahedronGeometry(1,0),stone,gravel,false);
+batch(new T.IcosahedronGeometry(1,0),leaves,litter,false);
 const player=new T.Group();scene.add(player);
 const body=new T.Mesh(new T.CapsuleGeometry(.29,.70,4,8),new T.MeshStandardMaterial({color:0x9a805b,roughness:.8}));body.position.y=.8;body.castShadow=true;player.add(body);
 const head=new T.Mesh(new T.SphereGeometry(.23,12,8),new T.MeshStandardMaterial({color:0xb89573}));head.position.y=1.53;head.castShadow=true;player.add(head);
@@ -206,7 +235,7 @@ function openAt(x,z){return Math.abs(x)<=HALF-PLAYER_RADIUS&&Math.abs(z)<=HALF-P
 const map=document.getElementById('map'),ctx=map.getContext('2d'),base=document.createElement('canvas');base.width=base.height=160;const bc=base.getContext('2d');
 const MAP_PIX=base.width, MAP_SCALE=MAP_PIX/SIZE;
 const mapCoord=v=>(v+HALF)*MAP_SCALE;
-for(let z=0;z<MAP_PIX;z++)for(let x=0;x<MAP_PIX;x++){const wx=(x+.5)/MAP_SCALE-HALF,wz=(z+.5)/MAP_SCALE-HALF,y=height(wx,wz);bc.fillStyle=y<WATER?'#518a83':('#'+colorAt(wx,wz,y).getHexString());bc.fillRect(x,z,1,1)}
+for(let z=0;z<MAP_PIX;z++)for(let x=0;x<MAP_PIX;x++){const wx=(x+.5)/MAP_SCALE-HALF,wz=(z+.5)/MAP_SCALE-HALF,y=height(wx,wz);bc.fillStyle=y<WATER?'#48635f':('#'+colorAt(wx,wz,y).getHexString());bc.fillRect(x,z,1,1)}
 bc.fillStyle='#30452d';for(const t of trunks){bc.beginPath();bc.arc(mapCoord(t.x),mapCoord(t.z),1.4,0,Math.PI*2);bc.fill()}
 bc.fillStyle='#cf6561';for(const t of berryBushes){bc.beginPath();bc.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);bc.fill()}
 const info=document.getElementById('info'),clock=new T.Clock(),focus=player.position.clone(),dir=new T.Vector3(),desired=new T.Vector3();
