@@ -41,6 +41,16 @@ Status: committed on main; live browser acceptance pending.
 - Numeric checks: exactly 18 trees, six in the former central 20 x 20 area, quadrant counts 5/5/4/4, minimum actual trunk spacing 4.70 units, nearest trunk 4.74 units from spawn. JS syntax passed. No rendered browser screenshot or FPS testing yet.
 - This is an original provisional scale standard, not a claim to match another game's physical world units. Future character, furniture and floor assets should follow the same tile-relative dimensions; construction grid is not implemented.
 
+## v0.1.4 — Berry bushes (2026-12-02)
+Status: committed on main; browser acceptance pending.
+
+- Added 8 low, scattered berry bush nodes with layered green foliage, woody stems and 15 visible red berries each. Dedicated seeded placement preserves existing 18 trees, rocks and grass positions.
+- Two bushes per map quadrant, avoiding paths, pond, spawn and existing resource meshes. Minimum measured berry bush separation: 4.01 units.
+- Instanced meshes limit additional rendering overhead; small red minimap markers identify bushes.
+- Each node has a stable ID, berry_bush type, ripe state and provisional yield of 3. These are data only: harvesting, inventory and regrowth are not implemented. Bushes are walk-through for now.
+- Syntax and numeric placement tests passed: 8 bushes, 120 decorative fruit meshes, all on dry land, 2 per quadrant, existing tree count 18. Live browser rendering and FPS remain unverified.
+- Cloudflare settings unchanged.
+
 ## Deploy
 Cloudflare Pages > import existing Git repository > makabayan-survival-game.
 Production branch main; framework None; build command exit 0; output directory public; root directory repository root; no environment variables.
