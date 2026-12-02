@@ -62,7 +62,7 @@ function batch(geo,mat,transforms,shadow=true){
  transforms.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx||0,p.ry||0,p.rz||0);dummy.scale.set(p.sx||1,p.sy||1,p.sz||1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(p.color)mesh.setColorAt(i,new T.Color(p.color))});
  mesh.castShadow=shadow;mesh.receiveShadow=true;mesh.computeBoundingSphere();scene.add(mesh);return mesh;
 }
-const bark=new T.MeshStandardMaterial({color:0x80664b,roughness:1}),leaves=new T.MeshStandardMaterial({color:0xffffff,roughness:.95,flatShading:false}),stone=new T.MeshStandardMaterial({color:0xffffff,roughness:.94,flatShading:true});
+const bark=new T.MeshStandardMaterial({color:0x51473d,roughness:1}),leaves=new T.MeshStandardMaterial({color:0xffffff,roughness:.95,flatShading:false}),stone=new T.MeshStandardMaterial({color:0xffffff,roughness:.94,flatShading:true});
 const trunks=[],crowns=[],branches=[],rocks=[],shrubs=[],grass=[];
 const colors=[0x314b2b,0x4d6535,0x435e30,0x58713a,0x3d593a,0x647d45];
 const pick=a=>a[Math.floor(rand()*a.length)];
@@ -84,6 +84,32 @@ for(const {x,z} of candidates){
  crowns.push({x:x+dx*h*.15,y:y+h*(.78+rand()*.11),z:z+dz*h*.15,sx:h*(.19+rand()*.06),sy:h*.21,sz:h*.20,ry:a,color:pick(colors)});
  }
  crowns.push({x,y:y+h,z,sx:h*.24,sy:h*.25,sz:h*.23,ry,color:pick(colors)});
+}
+// Visual variants are applied after placement, preserving the original RNG and node coordinates.
+const TREE_VARIANTS=[
+ {name:'rounded',spread:1.04,vertical:.87,leaf:[0x40573a,0x526846,0x64794e],bark:0x9c9181},
+ {name:'tall',spread:.70,vertical:1.15,leaf:[0x394c37,0x4b6240,0x61734b],bark:0x807a70},
+ {name:'asymmetric',spread:.97,vertical:.91,leaf:[0x485d3b,0x5c7147,0x6c7e50],bark:0xa89b86},
+ {name:'layered',spread:.84,vertical:1.04,leaf:[0x394e36,0x506643,0x64794b],bark:0x908578}
+];
+for(let i=0;i<trunks.length;i++){
+ const t=trunks[i],v=TREE_VARIANTS[i%TREE_VARIANTS.length],baseY=t.y-t.sy/2,h=t.sy/.78;
+ const turn=t.ry,dx=Math.cos(turn),dz=Math.sin(turn);
+ t.variant=v.name;t.color=v.bark;
+ if(v.name==='tall'){t.sy*=1.06;t.y=baseY+t.sy/2;t.sx*=.91;t.sz*=.91}
+ for(let k=0;k<3;k++){
+  const b=branches[i*3+k];b.color=v.bark;b.x=t.x+(b.x-t.x)*v.spread;b.z=t.z+(b.z-t.z)*v.spread;
+  b.y=baseY+(b.y-baseY)*v.vertical;
+  if(v.name==='asymmetric'){b.x+=dx*h*.045;b.z+=dz*h*.045;}
+ }
+ for(let k=0;k<4;k++){
+  const c=crowns[i*4+k];c.color=v.leaf[(i+k)%v.leaf.length];
+  c.x=t.x+(c.x-t.x)*v.spread;c.z=t.z+(c.z-t.z)*v.spread;
+  c.sx*=v.spread;c.sz*=v.spread;c.sy*=v.vertical;
+  if(v.name==='tall'){c.y+=h*(k===3?.12:.045);c.sy*=1.12;}
+  if(v.name==='asymmetric'){c.x+=dx*h*(k===3?.15:.065);c.z+=dz*h*(k===3?.15:.065);c.sy*=k===1?.72:1;}
+  if(v.name==='layered'){c.y+=h*(k===3?.08:-.065-k*.035);c.sx*=k===3?.7:1.1;c.sz*=k===3?.7:1.1;c.sy*=.72;}
+ }
 }
 batch(new T.CylinderGeometry(.55,1,1,7),bark,trunks);
 batch(new T.CylinderGeometry(.45,1,1,6),bark,branches);
@@ -122,6 +148,34 @@ for(let q=0;q<4;q++){
   berryLeaves.push({x,y:y+.53*scale,z,sx:.27*scale,sy:.19*scale,sz:.27*scale,ry:rotation,color:0x688b41});
  }
 }
+// Four silhouettes and muted fruit palettes; the underlying resource ID and yield are unchanged.
+const BERRY_VARIANTS=[
+ {name:'compact',wide:.86,high:1.03,leaf:[0x48633a,0x607b45,0x77904f],fruit:[0x9e2938,0xba4149,0xd75952]},
+ {name:'spreading',wide:1.22,high:.77,leaf:[0x3c5734,0x527044,0x6b884c],fruit:[0x832438,0xa63346,0xc64b50]},
+ {name:'upright',wide:.78,high:1.23,leaf:[0x425b34,0x587343,0x6d8650],fruit:[0x9c3d31,0xbc4c36,0xd86845]},
+ {name:'irregular',wide:1.03,high:.94,leaf:[0x394f31,0x526b3b,0x70834a],fruit:[0x672939,0x8e3548,0xb54854]}
+];
+const berryDetail=[];
+for(let i=0;i<berryBushes.length;i++){
+ const n=berryBushes[i],v=BERRY_VARIANTS[i%4];n.variant=v.name;
+ const angle=hash(i+71,31)*Math.PI*2,dx=Math.cos(angle),dz=Math.sin(angle);
+ const transform=(p,k)=>{
+  const offset=v.name==='irregular'?Math.sin(k*1.9+i)*.095*n.scale:0;
+  p.x=n.x+(p.x-n.x)*v.wide+dx*offset;p.z=n.z+(p.z-n.z)*v.wide+dz*offset;
+  p.y=n.y+(p.y-n.y)*v.high;
+ };
+ for(let k=0;k<5;k++){const p=berryStems[i*5+k];transform(p,k);p.sy*=v.high;}
+ for(let k=0;k<6;k++){const p=berryLeaves[i*6+k];transform(p,k);p.sx*=v.wide;p.sz*=v.wide;p.sy*=v.high;
+  if(v.name==='irregular')p.sy*=k%2?.7:1.13;
+  p.color=v.leaf[(i+k)%3];
+  // Extra small, flattened leaf clusters break up the spherical shapes.
+  for(let j=0;j<2;j++){const a=p.ry+j*2.2+i,scale=n.scale;
+   berryDetail.push({x:p.x+Math.cos(a)*p.sx*.72,y:p.y+p.sy*.52,z:p.z+Math.sin(a)*p.sz*.72,sx:.12*scale,sy:.035*scale,sz:.065*scale,ry:a,rx:.38,rz:.25,color:v.leaf[(k+j+1)%3]});
+  }
+ }
+ for(let k=0;k<15;k++){const p=berryFruit[i*15+k];transform(p,Math.floor(k/3));p.color=v.fruit[k%3];}
+}
+batch(new T.IcosahedronGeometry(1,0),leaves,berryDetail,false);
 batch(new T.CylinderGeometry(.65,1,1,5),bark,berryStems,false);
 batch(new T.IcosahedronGeometry(1,1),leaves,berryLeaves,false);
 batch(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0xffffff,roughness:.55}),berryFruit,false);
