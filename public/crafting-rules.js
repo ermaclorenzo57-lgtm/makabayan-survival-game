@@ -4,8 +4,11 @@ export const RECIPES=Object.freeze([
  Object.freeze({id:'axe',ingredients:Object.freeze({wood:3,rock:2})}),
  Object.freeze({id:'pickaxe',ingredients:Object.freeze({wood:3,rock:2})}),
  Object.freeze({id:'hoe',ingredients:Object.freeze({wood:3,rock:2})}),
- Object.freeze({id:'watering_can',ingredients:Object.freeze({wood:4,rock:2})})
+ Object.freeze({id:'watering_can',ingredients:Object.freeze({wood:4,rock:2})}),
+ Object.freeze({id:'chest',ingredients:Object.freeze({wood:5,rock:2})})
 ]);
 export function toolMax(id){return Object.hasOwn(TOOL_DURABILITY,id)?TOOL_DURABILITY[id]:0;}
 
 export const WATER_CAPACITY=6;
+
+export const CHEST_CAPACITY=12;
