@@ -1,6 +1,6 @@
 import * as T from 'three';
 const SIZE=36, HALF=SIZE/2, STEP=.5, WATER=-0.75, SEED=9327;
-const BUILD_TILE=1, BUILD_HALF=10, SPAWN_X=0, SPAWN_Z=0; // 36 x 36 one-unit tiles; construction is not implemented yet.
+const BUILD_TILE=1, SPAWN_CLEAR=2.5, SPAWN_X=0, SPAWN_Z=0; // 36 x 36 one-unit tiles; construction is not implemented yet.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=(a,b,v)=>{let t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)};
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -11,11 +11,11 @@ function noise(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=smooth(0,1,x-ix),
 function fbm(x,z){return noise(x,z)*.58+noise(x*2.07+12,z*2.07-4)*.28+noise(x*4.1-8,z*4.1+7)*.14}
 function lake(x,z){return Math.hypot((x-13)/3.1,(z+13)/2.6)+.12*(noise(x*.38,z*.38)-.5)}
 function road(x,z){return Math.min(Math.abs(z-(13+Math.sin(x*.18))),Math.abs(x-(-13+Math.sin(z*.18)))+Math.max(0,z-13))}
-function clearing(x,z){return Math.max(Math.abs(x),Math.abs(z))}
+function clearing(x,z){return Math.hypot(x-SPAWN_X,z-SPAWN_Z)}
 function height(x,z){
- if(clearing(x,z)<=BUILD_HALF)return .12;
+ if(clearing(x,z)<=SPAWN_CLEAR)return .12;
  let h=(fbm(x*.13,z*.13)-.43)*1.8+(noise(x*.06+1,z*.06)-.5)*.7;
- h=mix(.12,h,smooth(BUILD_HALF,BUILD_HALF+3,clearing(x,z)));
+ h=mix(.12,h*.45,smooth(SPAWN_CLEAR,SPAWN_CLEAR+2,clearing(x,z)));
  h=mix(h,-.02,(1-smooth(.5,1.8,road(x,z)))*.48);
  h=Math.max(-.35,h); // Keep dry land above the pond waterline.
  h=mix(-1.7,h,smooth(.65,1.22,lake(x,z)));
@@ -30,7 +30,7 @@ function colorAt(x,z,y){
  const dirt=new T.Color(0x876d50).lerp(new T.Color(0xb09a73),n);
  const mud=new T.Color(0x6d6350);
  grass.lerp(dirt,(1-smooth(.4,1.15+noise(x*.4,z*.4)*.5,road(x,z)))*.88);
- grass.lerp(dirt,(1-smooth(7,BUILD_HALF+1,clearing(x,z)))*(.18+n*.3));
+ grass.lerp(dirt,(1-smooth(1,SPAWN_CLEAR+1,clearing(x,z)))*(.18+n*.3));
  grass.lerp(mud,1-smooth(.95,1.24,lake(x,z)));
  return grass.multiplyScalar(.89+noise(x*.7,z*.7)*.2);
 }
@@ -65,10 +65,17 @@ const bark=new T.MeshStandardMaterial({color:0x80664b,roughness:1}),leaves=new T
 const trunks=[],crowns=[],branches=[],rocks=[],shrubs=[],grass=[];
 const colors=[0x314b2b,0x4d6535,0x435e30,0x58713a,0x3d593a,0x647d45];
 const pick=a=>a[Math.floor(rand()*a.length)];
-for(let i=0;i<420&&trunks.length<32;i++){
- const x=(rand()-.5)*(SIZE-1.6),z=(rand()-.5)*(SIZE-1.6);
- if(clearing(x,z)<BUILD_HALF+2||road(x,z)<1.8||lake(x,z)<1.32||rand()>.35+fbm(x*.055,z*.055)*.65||colliders.some(c=>Math.hypot(x-c.x,z-c.z)<2.9))continue;
- const y=height(x,z),h=3.6+rand()*3.5,w=.20+rand()*.18,ry=rand()*6.28;
+// Stratified, jittered placement guarantees interior coverage without a visible grid.
+const candidates=[];const placeRand=random(SEED+41);
+for(let iz=0;iz<6;iz++)for(let ix=0;ix<6;ix++)for(let n=0;n<7;n++){
+ const x=-HALF+ix*6+.7+placeRand()*4.6,z=-HALF+iz*6+.7+placeRand()*4.6;
+ candidates.push({x,z,n,order:placeRand()});
+}
+candidates.sort((a,b)=>a.n-b.n||a.order-b.order);
+for(const {x,z} of candidates){
+ if(trunks.length>=34)break;
+ if(clearing(x,z)<SPAWN_CLEAR+1||road(x,z)<1.3||lake(x,z)<1.32||colliders.some(c=>Math.hypot(x-c.x,z-c.z)<3.1))continue;
+ const y=height(x,z),h=3.4+rand()*2.9,w=.20+rand()*.18,ry=rand()*6.28;
  trunks.push({x,y:y+h*.39,z,sx:w,sy:h*.78,sz:w,ry});
  colliders.push({x,z,r:w+.35});
  for(let k=0;k<3;k++){const a=ry+k*2.1,dx=Math.cos(a),dz=Math.sin(a);
@@ -81,14 +88,14 @@ batch(new T.CylinderGeometry(.55,1,1,7),bark,trunks);
 batch(new T.CylinderGeometry(.45,1,1,6),bark,branches);
 batch(new T.IcosahedronGeometry(1,1),leaves,crowns);
 for(let i=0;i<110;i++){
- const x=(rand()-.5)*(SIZE-1.4),z=(rand()-.5)*(SIZE-1.4);if(clearing(x,z)<BUILD_HALF+.6||road(x,z)<1.1||lake(x,z)<1.13)continue;
- const s=.22+rand()*1.15,y=height(x,z);
+ const x=(rand()-.5)*(SIZE-1.4),z=(rand()-.5)*(SIZE-1.4);if(clearing(x,z)<SPAWN_CLEAR+.6||road(x,z)<1.1||lake(x,z)<1.13||colliders.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.85))continue;
+ const s=.22+rand()*.95,y=height(x,z);
  if(i%3===0){rocks.push({x,y:y+s*.24,z,sx:s,sy:s*(.45+rand()*.5),sz:s*.8,ry:rand()*6.28,color:pick([0x777a70,0x8b8c7d,0x646d68,0x9a9587])});if(s>.7)colliders.push({x,z,r:s*.75})}
  else shrubs.push({x,y:y+s*.35,z,sx:s,sy:s*.55,sz:s*.8,ry:rand()*6.28,color:pick(colors)});
 }
 batch(new T.IcosahedronGeometry(1,0),stone,rocks);batch(new T.IcosahedronGeometry(1,1),leaves,shrubs,false);
 const bladeGeo=new T.BufferGeometry();bladeGeo.setAttribute('position',new T.Float32BufferAttribute([-.11,0,0,.11,0,0,.025,.55,.06,0,0,-.11,0,0,.11,.06,.45,.025],3));bladeGeo.computeVertexNormals();
-for(let i=0;i<1900;i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<BUILD_HALF||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.4+rand()*1.3;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0x70864b,0x60743c,0x879759,0x4f683a])})}
+for(let i=0;i<1900;i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<SPAWN_CLEAR||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.4+rand()*1.3;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0x70864b,0x60743c,0x879759,0x4f683a])})}
 batch(bladeGeo,new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:1}),grass,false);
 const player=new T.Group();scene.add(player);
 const body=new T.Mesh(new T.CapsuleGeometry(.29,.70,4,8),new T.MeshStandardMaterial({color:0x9a805b,roughness:.8}));body.position.y=.8;body.castShadow=true;player.add(body);
@@ -121,6 +128,6 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
  focus.lerp(player.position,1-Math.exp(-dt*8));desired.copy(focus).add(offset);camera.position.copy(desired);camera.lookAt(focus);
  sun.target.position.set(focus.x,0,focus.z);sun.position.set(focus.x-34,55,focus.z-22);
  renderer.render(scene,camera);
- if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;const p=player.position;ctx.drawImage(base,0,0);ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=clearing(p.x,p.z)<=BUILD_HALF?'Home clearing':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Base perimeter';info.textContent=area+' • 36 × 36 • '+Math.round(p.x)+', '+Math.round(p.z)}
+ if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;const p=player.position;ctx.drawImage(base,0,0);ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • 36 × 36 • '+Math.round(p.x)+', '+Math.round(p.z)}
 }
 frame();
