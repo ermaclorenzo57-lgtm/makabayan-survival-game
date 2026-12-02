@@ -12,6 +12,16 @@ Status: source implemented and committed to main; browser/device acceptance test
 - Verification: fetched committed world.js and parsed its JS body successfully (module import omitted). Actual browser rendering, mobile performance and Cloudflare deployment have not been verified.
 - Known limitations: stylized procedural geometry rather than photorealistic vegetation; approximate height/collision, static water, possible visible map edges when zoomed out; no persistent player state.
 
+## v0.1.1 — Home base resizing (2026-12-02)
+Status: implemented on main; browser acceptance pending.
+
+- Playable base map is exactly 36 x 36 world units (1,296 potential one-unit tile positions before terrain and obstacles). Origin centered, ground bounds -18 to +18 on both axes; movement reserves 0.28 units for player radius.
+- Central 20 x 20 flat, obstacle-free construction reserve; future construction grid not yet implemented.
+- Pond, paths, vegetation density, camera zoom, shadow coverage, spawn point and minimap adapted to the smaller map.
+- Separate decorative terrain outside the 36 x 36 boundary prevents a floating appearance; it is not playable and does not increase base size.
+- Terrain mesh resolution is now 0.5 units. Syntax and numeric terrain checks passed: 36-unit width, 1-unit tile convention, center and four construction corners at 0.12 elevation, pond below waterline. Live browser and mobile checks still pending.
+- Cloudflare deployment settings remain unchanged. Test the resized base and boundary before continuing.
+
 ## Deploy
 Cloudflare Pages > import existing Git repository > makabayan-survival-game.
 Production branch main; framework None; build command exit 0; output directory public; root directory repository root; no environment variables.
