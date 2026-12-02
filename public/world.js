@@ -66,11 +66,11 @@ for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),y=height(x,z);pos
 groundGeo.setAttribute('color',new T.Float32BufferAttribute(cols,3));groundGeo.computeVertexNormals();
 const ground=new T.Mesh(groundGeo,new T.MeshStandardMaterial({vertexColors:true,map:groundGrain,bumpMap:groundGrain,bumpScale:.045,roughness:.94}));ground.receiveShadow=true;scene.add(ground);
  // Decorative terrain beyond the base boundary; not part of the playable map.
- const apronGeo=new T.PlaneGeometry(100,100,100,100);apronGeo.rotateX(-Math.PI/2);
+ const apronGeo=new T.PlaneGeometry(140,140,140,140);apronGeo.rotateX(-Math.PI/2);
  const ap=apronGeo.attributes.position,ac=[];
  for(let i=0;i<ap.count;i++){const x=ap.getX(i),z=ap.getZ(i),ex=clamp(x,-HALF,HALF),ez=clamp(z,-HALF,HALF),d=Math.max(Math.abs(x),Math.abs(z))-HALF;
  const y=height(ex,ez)+smooth(0,8,d)*(noise(x*.09,z*.09)-.5)*2-.035;ap.setY(i,y);
- const c=colorAt(ex,ez,y).lerp(new T.Color(0x101619),smooth(0,4,d));ac.push(c.r,c.g,c.b);}
+ const c=colorAt(ex,ez,y).lerp(new T.Color(0x293238),smooth(0,6,d));ac.push(c.r,c.g,c.b);}
  const ai=apronGeo.index.array,keep=[];for(let i=0;i<ai.length;i+=3){const a=ai[i],b=ai[i+1],c=ai[i+2];const x=(ap.getX(a)+ap.getX(b)+ap.getX(c))/3,z=(ap.getZ(a)+ap.getZ(b)+ap.getZ(c))/3;if(Math.abs(x)>=HALF||Math.abs(z)>=HALF)keep.push(a,b,c)}apronGeo.setIndex(keep);
  apronGeo.setAttribute('color',new T.Float32BufferAttribute(ac,3));apronGeo.computeVertexNormals();
  const apron=new T.Mesh(apronGeo,new T.MeshStandardMaterial({vertexColors:true,roughness:1}));apron.receiveShadow=true;scene.add(apron);
@@ -85,15 +85,32 @@ function makeFogRing(inner,outer,y){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(indices);return g;
 }
 const fogUniforms=[];
-for(let layer=0;layer<4;layer++){
- const uniforms={uTime:{value:0},uHalf:{value:HALF},uLayer:{value:layer},uColor:{value:new T.Color(0x090d10)}};
- const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
+// Textured, drifting smoke banks instead of stacking nearly opaque black sheets.
+// Deliberately use visible slate-gray highlights with dark recesses.
+for(let layer=0;layer<3;layer++){
+ const uniforms={uTime:{value:0},uHalf:{value:HALF},uLayer:{value:layer}};
+ const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false,
  vertexShader:`varying vec2 vWorld;void main(){vec4 p=modelMatrix*vec4(position,1.0);vWorld=p.xz;gl_Position=projectionMatrix*viewMatrix*p;}`,
- fragmentShader:`varying vec2 vWorld;uniform float uTime,uHalf,uLayer;uniform vec3 uColor;
+ fragmentShader:`varying vec2 vWorld;uniform float uTime,uHalf,uLayer;
  float hash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1,1)),f.x),f.y);}
- void main(){float edge=max(abs(vWorld.x),abs(vWorld.y))-uHalf;float drift=n2(vWorld*.45+vec2(uTime*.07,-uTime*.045)+uLayer*4.3);float grain=n2(vWorld*1.3-uTime*.025);float mask=smoothstep(0.0,3.0+uLayer*.6,edge);float alpha=mask*(.58+.25*drift+.09*grain);gl_FragColor=vec4(uColor,alpha);}`});
- const mesh=new T.Mesh(makeFogRing(HALF,49,.55+layer*.7),mat);mesh.renderOrder=10+layer;scene.add(mesh);fogUniforms.push(uniforms);
+ float cloud(vec2 p){return .52*n2(p)+.27*n2(p*2.07+9.1)+.14*n2(p*4.16-6.4)+.07*n2(p*8.2+17.0);}
+ void main(){
+  float edge=max(abs(vWorld.x),abs(vWorld.y))-uHalf;
+  vec2 flow=vWorld*.27+vec2(uTime*.075,-uTime*.048)+uLayer*vec2(13.1,7.7);
+  vec2 warp=vec2(cloud(flow+3.0),cloud(flow-8.0))-.5;
+  float billow=cloud(flow+warp*2.7);
+  float wisps=cloud(vec2(flow.x*.68+warp.y,flow.y*2.1)+vec2(-uTime*.038,uTime*.028));
+  float detail=smoothstep(.23,.77,billow*.72+wisps*.28);
+  float edgeMask=smoothstep(0.0,1.5+uLayer*.9,edge);
+  vec3 dark=vec3(.050,.064,.071),light=vec3(.27,.32,.34);
+  vec3 tint=mix(dark,light,detail);
+  float farMask=smoothstep(4.0,16.0,edge);
+  tint*=mix(1.0,.72,farMask);
+  float alpha=edgeMask*(uLayer<.5?(.70+.24*detail):(.12+.28*detail));
+  gl_FragColor=vec4(tint,alpha);
+ }`});
+ const mesh=new T.Mesh(makeFogRing(HALF,69,.32+layer*.85),mat);mesh.renderOrder=10+layer;scene.add(mesh);fogUniforms.push(uniforms);
 }
 // Dashed exit-zone markers follow the terrain just inside the map.
 const exitVertices=[];
@@ -177,7 +194,45 @@ for(let i=0;i<65;i++){
  if(i%3===0){rocks.push({x,y:y+s*.24,z,sx:s,sy:s*(.45+rand()*.5),sz:s*.8,ry:rand()*6.28,color:pick([0x777a70,0x8b8c7d,0x646d68,0x9a9587])});if(s>.7)colliders.push({x,z,r:s*.75})}
  else shrubs.push({x,y:y+s*.35,z,sx:s,sy:s*.55,sz:s*.8,ry:rand()*6.28,color:pick(colors)});
 }
-batch(new T.IcosahedronGeometry(1,0),stone,rocks);
+// Angular weathered rock families: uneven polygon rings and slanted fracture faces.
+// Geometry is shared by type; original node coordinates and collision stay unchanged.
+const ROCK_STYLES=[
+ {name:'fractured-slab',n:6,wide:1.0,high:.58,top:.78,lean:.22,palette:[0x53534f,0x66645e,0x484b49]},
+ {name:'jagged-shard',n:5,wide:.75,high:1.13,top:.38,lean:.28,palette:[0x474b4c,0x595b58,0x616461]},
+ {name:'split-boulder',n:7,wide:.98,high:.88,top:.63,lean:.16,palette:[0x4a4d48,0x5c6058,0x686a61]},
+ {name:'weathered-flint',n:6,wide:.86,high:.72,top:.49,lean:-.25,palette:[0x41474a,0x565c5e,0x60615b]}
+];
+function rockShape(style,seed){
+ const rr=random(seed),n=style.n,ring=[];
+ for(let j=0;j<n;j++){
+  const a=j*2*Math.PI/n+(rr()-.5)*.24;
+  const radius=.72+rr()*.25,dx=Math.cos(a)*radius,dz=Math.sin(a)*radius*style.wide;
+  ring.push({base:[dx*.82,-.12,dz*.82],shoulder:[dx,.25+rr()*.16,dz],top:[dx*style.top+style.lean,.64+rr()*.29,dz*style.top+(rr()-.5)*.14]});
+ }
+ const p=[],colors=[];
+ function face(a,b,c,tone){
+  p.push(...a,...b,...c);
+  const shade=.86+rr()*.22,co=new T.Color(tone).multiplyScalar(shade);
+  for(let j=0;j<3;j++)colors.push(co.r,co.g,co.b);
+ }
+ const center=[style.lean,.83,0],bottom=[0,-.12,0];
+ for(let j=0;j<n;j++){
+  const a=ring[j],b=ring[(j+1)%n];
+  face(a.base,a.shoulder,b.shoulder,style.palette[0]);face(a.base,b.shoulder,b.base,style.palette[0]);
+  face(a.shoulder,a.top,b.top,style.palette[1]);face(a.shoulder,b.top,b.shoulder,style.palette[2]);
+  face(center,b.top,a.top,style.palette[1]);face(bottom,a.base,b.base,style.palette[2]);
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();return g;
+}
+const angularStone=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,flatShading:true});
+const rockGroups=ROCK_STYLES.map(()=>[]);
+rocks.forEach((p,i)=>{
+ const kind=i%ROCK_STYLES.length,v=ROCK_STYLES[kind];p.variant=v.name;
+ const yaw=p.ry;
+ rockGroups[kind].push({x:p.x,y:height(p.x,p.z)-.025,z:p.z,sx:p.sx,sy:p.sy*v.high,sz:p.sz,ry:yaw});
+});
+for(let i=0;i<ROCK_STYLES.length;i++)if(rockGroups[i].length)batch(rockShape(ROCK_STYLES[i],SEED+311+i*117),angularStone,rockGroups[i]);
+
 // Berry resources use their own seed so existing tree/rock/grass positions stay unchanged.
 const berryBushes=[];
 const berryRand=random(SEED+209);
@@ -226,7 +281,7 @@ for(let i=0;i<430;i++){
  if(i%4===0)gravel.push({x,y:y+.018,z,sx:sz,sy:sz*.34,sz:sz*.75,ry:a,color:[0x615d54,0x80766a,0x4a4b45][i%3]});
  else if(road(x,z)>.55)litter.push({x,y:y+.024,z,sx:sz*1.4,sy:.012,sz:sz*.5,ry:a,color:[0x65513d,0x867052,0x544a35,0x5c6043][i%4]});
 }
-batch(new T.IcosahedronGeometry(1,0),stone,gravel,false);
+batch(rockShape(ROCK_STYLES[3],SEED+991),angularStone,gravel.map(p=>({x:p.x,y:p.y,z:p.z,sx:p.sx,sy:p.sy,sz:p.sz,ry:p.ry})),false);
 batch(new T.IcosahedronGeometry(1,0),leaves,litter,false);
 const player=new T.Group();scene.add(player);
 const body=new T.Mesh(new T.CapsuleGeometry(.29,.70,4,8),new T.MeshStandardMaterial({color:0x9a805b,roughness:.8}));body.position.y=.8;body.castShadow=true;player.add(body);
