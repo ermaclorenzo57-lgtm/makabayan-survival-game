@@ -1,5 +1,31 @@
 # Development progress — Makabayan Survival
 
+## Current checkpoint — READ THIS FIRST (2026-12-02)
+
+- Project: Makabayan Survival, original Philippine-inspired semi-realistic dark fantasy survival RPG; isometric, zone-based gameplay inspired by Last Day on Earth and Frostborn, not a copy of their assets.
+- Repository: https://github.com/ermaclorenzo57-lgtm/makabayan-survival-game (production branch: main).
+- Official live game URL (provided by the owner): https://makabayan-survival-game.pages.dev/
+- Latest gameplay version: v0.1.6 — Dark Fantasy Terrain. Gameplay source commit: cacd0e015f1a55f9ffbed5bc0433ed6923e1601f.
+- Source: public/index.html (HTML, HUD, touch controls, pinned Three.js import map); public/world.js (terrain, resources, rendering, movement, collision, minimap). Static Cloudflare Pages hosting; no backend or build dependencies yet.
+- Current design baseline: 36 x 36 one-unit tiles; 18 scattered trees (four visual variants), eight scattered berry bushes (four variants, provisional yield three each), small spawn clearing, pond, paths, rocks, shrubs, grasses, dark moss/soil, subtle fog and nonblocking ground litter. Player scale 0.64, radius 0.19, speed 4.3, default orthographic half-height 10.5. Do not revert to earlier map sizes or tree densities from the historical notes.
+- Prioritize open buildable-looking space, natural variation, tile-relative proportions, resource readability and mobile browser performance.
+- Completed features are prototype-level. Harvesting, inventory, crafting, building, animated character, multiplayer, persistence and zone travel are not implemented.
+- Validation: code syntax and earlier placement checks passed. The owner's deployment URL is recorded, but live WebGL rendering, device FPS and actual deployed commit have not been independently verified.
+
+## Mandatory handoff workflow for future development sessions
+
+1. Read this file and the current relevant source files from GitHub before modifying anything. Treat the latest source and checkpoint as authoritative; historical versions below are not current requirements.
+2. Resume from the latest successful commit. Do not recreate the repository, overwrite completed work unnecessarily, or invent progress.
+3. Follow the owner's newest instructions while preserving unrelated features and the current design baseline. Use original art/code and retain Cloudflare Pages compatibility.
+4. Commit changes incrementally. After each completed session, update this current checkpoint and append a version entry with date, changes, tests actually performed, limitations, changed files and next action. Record partial work and blockers too.
+5. Verify commits and report their status. If browser/device testing is unavailable, clearly say so; do not claim a deployment or gameplay test succeeded without evidence.
+6. Next priority: inspect the deployed terrain visually on desktop/mobile; refine readability and appearance from the owner's feedback, then implement the resource gathering and inventory foundation unless the owner requests a different feature.
+
+To resume in a new chat: "Continue Makabayan Survival from the latest GitHub DEVELOPMENT_PROGRESS.md checkpoint. Read AGENTS.md and the current source first. Use the live Cloudflare URL for testing when available. Commit changes and update progress notes before finishing."
+
+---
+## Historical development log
+
 ## v0.1 — Woodland foundation (2026-12-02)
 Status: source implemented and committed to main; browser/device acceptance testing pending.
 
