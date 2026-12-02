@@ -1,7 +1,8 @@
 import {inventory} from './inventory.js';
 import {devSettings} from './dev-settings.js';
 import {ITEM_NAMES,renderItemIcon,getItemLore} from './item-icons.js';
-import {RECIPES,toolMax,WATER_CAPACITY,CHEST_CAPACITY} from './crafting-rules.js';
+import {RECIPES,toolMax,WATER_CAPACITY,CHEST_CAPACITY,CRAFT_SECONDS} from './crafting-rules.js';
+import {craftQueue} from './craft-queue.js';
 function mountCrafting(){
  const panel=document.getElementById('craft-panel'),toggle=document.getElementById('craft-toggle'),close=document.getElementById('craft-close'),list=document.getElementById('craft-recipes'),status=document.getElementById('craft-status');
  if(!panel||!toggle||!close||!list||!status)return;
@@ -16,16 +17,19 @@ function mountCrafting(){
    const entry=document.createElement('div'),art=document.createElement('span'),label=document.createElement('span');art.className='ingredient-icon';renderItemIcon(art,id);entry.append(art,label);ingredients.append(entry);return {id,count,entry,label};
   });
   const button=document.createElement('button');button.type='button';button.className='craft-action';button.textContent='Craft';
-  button.addEventListener('click',()=>{const result=inventory.craft(recipe.id);status.textContent=result==='crafted'?ITEM_NAMES[recipe.id]+' crafted.':result==='full'?'Not enough backpack space.':'Not enough materials.';});
-  card.append(icon,heading,durability,lore,ingredients,button);list.append(card);return {recipe,requirements,button};
+  button.addEventListener('click',()=>{const result=craftQueue.start(recipe.id);status.textContent=result==='crafted'?ITEM_NAMES[recipe.id]+' crafted.':result==='started'?'Crafting '+ITEM_NAMES[recipe.id]+'…':result==='full'?'Not enough backpack space.':result==='busy'?'Finish current craft first.':'Not enough materials.';refresh();});
+  const timing=document.createElement('p');timing.className='recipe-meta';timing.textContent=CRAFT_SECONDS[recipe.id]+'s craft time';card.append(icon,heading,durability,lore,ingredients,timing,button);list.append(card);return {recipe,requirements,button};
  });
  function refresh(slots=inventory.snapshot()){
   for(const {recipe,requirements,button} of rows){
    for(const {id,count,entry,label} of requirements){const n=slots.reduce((sum,s)=>sum+(s?.id===id?s.count:0),0);label.textContent=ITEM_NAMES[id]+' '+n+'/'+count;entry.dataset.ready=String(devSettings.freeCraft||n>=count);}
-   const state=inventory.craftStatus(recipe.id);button.disabled=state!=='crafted';button.textContent=state==='full'?'Backpack full':state==='missing_materials'?'Missing materials':devSettings.freeCraft?'Craft free':'Craft';
+   const state=craftQueue.status(recipe.id);button.disabled=state!=='crafted';button.textContent=state==='busy'?'Crafting in progress':state==='full'?'Backpack full':state==='missing_materials'?'Missing materials':devSettings.freeCraft?'Craft free • instant':'Craft • '+CRAFT_SECONDS[recipe.id]+'s';
   }
  }
- inventory.subscribe(refresh);document.addEventListener('dev-settings-change',()=>refresh());
+ const progress=document.getElementById('craft-job'),bar=document.getElementById('craft-job-progress'),label=document.getElementById('craft-job-label'),hud=document.getElementById('craft-hud');
+ function updateProgress(){const job=craftQueue.snapshot();progress.hidden=!job;hud.hidden=!job;if(!job)return;const remaining=Math.max(0,job.finishAt-Date.now()),duration=job.finishAt-job.startedAt;bar.value=Math.max(0,Math.min(1,1-remaining/duration));label.textContent=ITEM_NAMES[job.id]+' • '+(remaining?Math.ceil(remaining/1000)+'s remaining':'Finished — free backpack space');hud.textContent='Crafting: '+label.textContent;}
+ inventory.subscribe(refresh);document.addEventListener('dev-settings-change',()=>refresh());craftQueue.subscribe(()=>{refresh();updateProgress();});
+ document.addEventListener('craft-tick',e=>{if(e.detail&&e.detail!=='full'){status.textContent=ITEM_NAMES[e.detail]+' crafted.';refresh();}updateProgress();});
  function open(){if(panel.open||document.getElementById('bag-panel')?.open||document.getElementById('chest-panel')?.open)return;status.textContent='';panel.showModal();toggle.setAttribute('aria-expanded','true');document.dispatchEvent(new Event('crafting-open'));}
  function shut(){if(panel.open)panel.close();}
  toggle.addEventListener('click',open);close.addEventListener('click',shut);

@@ -52,7 +52,8 @@ export function createInventory(capacity=16){
   commit(next,map);return true;
  }
  const api={capacity,snapshot,findTool,move,sort,
-  transferTo(index,target){if(!validIndex(index)||!slots[index]||!target||target===api)return false;const next=snapshot(),item=next[index];if(!target.addItem(item,20))return false;next[index]=null;commit(next);return true;},
+  transferTo(index,target,limit=Infinity){if(!validIndex(index)||!slots[index]||!target||target===api||!(limit>0))return false;const next=snapshot(),item=next[index],count=Math.min(item.count,Math.floor(limit));if(count<1||!target.addItem({...item,count},20))return false;item.count-=count;if(!item.count)next[index]=null;commit(next);return true;},
+  transferAll(target){let moved=0;if(target&&target!==api)for(let index=0;index<capacity;index++){const item=slots[index];if(!item)continue;let count=item.count;if(stackable(item)){const space=target.snapshot().reduce((n,s)=>n+(s===null?20:s.id===item.id?Math.max(0,20-s.count):0),0);count=Math.min(count,space);}if(count>0&&api.transferTo(index,target,count))moved+=count;}return {moved,remaining:slots.reduce((n,i)=>n+(i?.count||0),0)};},
   restore(saved){if(!Array.isArray(saved)||saved.length!==capacity)return false;const next=[];for(const entry of saved){if(entry===null){next.push(null);continue;}if(!entry||!Object.hasOwn(ITEM_NAMES,entry.id)||entry.count>20)return false;const item=normalize({...entry,name:ITEM_NAMES[entry.id]});if(!item)return false;next.push(item);}commit(next);return true;},
   setSlot(i,item){if(!validIndex(i))return false;const n=item===null?null:normalize(item);if(item!==null&&!n)return false;const next=snapshot();next[i]=n;commit(next);return true;},
   addItem(item,maxStack=20){const next=snapshot();if(!insert(next,item,maxStack))return false;commit(next);return true;},

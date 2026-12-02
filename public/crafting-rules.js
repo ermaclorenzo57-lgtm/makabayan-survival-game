@@ -12,3 +12,5 @@ export function toolMax(id){return Object.hasOwn(TOOL_DURABILITY,id)?TOOL_DURABI
 export const WATER_CAPACITY=6;
 
 export const CHEST_CAPACITY=12;
+
+export const CRAFT_SECONDS=Object.freeze({axe:3,pickaxe:4,hoe:4,watering_can:6,chest:8});
