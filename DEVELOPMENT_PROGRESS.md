@@ -5,8 +5,8 @@
 - Project: Makabayan Survival, original Philippine-inspired semi-realistic dark fantasy survival RPG; isometric, zone-based gameplay inspired by Last Day on Earth and Frostborn, not a copy of their assets.
 - Repository: https://github.com/ermaclorenzo57-lgtm/makabayan-survival-game (production branch: main).
 - Official live game URL (provided by the owner): https://makabayan-survival-game.pages.dev/
-- Latest gameplay version: v0.1.9 — Textured Dark Mist and Angular Stones. Gameplay source commit: 89fe0e0841829a501ab85c8f4a9211f02e8c4a85.
-- Source: public/index.html (HTML, HUD, touch controls, pinned Three.js import map); public/world.js (terrain, resources, rendering, movement, collision, minimap); public/tree-models.js (seeded procedural tree geometry data); public/bush-models.js (seeded branch, leaf and berry geometry data). Static Cloudflare Pages hosting; no backend or build dependencies yet.
+- Latest gameplay version: v0.1.10 — Custom Character Integration (binary asset upload pending). Gameplay source commit: cfe6c3fd3f3b339f5ba0ff4c60f4979185b2d615.
+- Source: public/index.html (HTML, HUD, touch controls, pinned Three.js import map); public/world.js (terrain, resources, rendering, movement, collision, minimap); public/tree-models.js (seeded procedural tree geometry data); public/bush-models.js (seeded branch, leaf and berry geometry data). Static Cloudflare Pages hosting; no backend or build dependencies yet. Player GLB expected at public/assets/character_medieval_arms_down.glb; placeholder fallback until available.
 - Current design baseline: 36 x 36 one-unit tiles; 18 scattered trees (five branching variants, including four leafless deadwood trees; no spherical canopies), eight scattered berry bushes (four individual-leaf variants, provisional yield three each), 32 ordinary shrubs (three individual-leaf variants), small spawn clearing, pond, paths, 13 stones (four angular rock variants), grasses, dark moss/soil, nonblocking ground litter, animated textured charcoal-gray exterior mist and marked exit boundary. Player scale 0.64, radius 0.19, speed 4.3, default orthographic half-height 10.5. Do not revert to earlier map sizes or tree densities from the historical notes.
 - Prioritize open buildable-looking space, natural variation, tile-relative proportions, resource readability and mobile browser performance.
 - Completed features are prototype-level. Harvesting, inventory, crafting, building, animated character, multiplayer, persistence and zone travel are not implemented.
@@ -19,7 +19,7 @@
 3. Follow the owner's newest instructions while preserving unrelated features and the current design baseline. Use original art/code and retain Cloudflare Pages compatibility.
 4. Commit changes incrementally. After each completed session, update this current checkpoint and append a version entry with date, changes, tests actually performed, limitations, changed files and next action. Record partial work and blockers too.
 5. Verify commits and report their status. If browser/device testing is unavailable, clearly say so; do not claim a deployment or gameplay test succeeded without evidence.
-6. Next priority: inspect the deployed terrain visually on desktop/mobile; refine readability and appearance from the owner's feedback, then implement the resource gathering and inventory foundation unless the owner requests a different feature.
+6. Next priority: upload the edited arms-down GLB to public/assets/character_medieval_arms_down.glb, verify the character in the deployed browser, inspect the terrain visually on desktop/mobile; refine readability and appearance from the owner's feedback, then implement the resource gathering and inventory foundation unless the owner requests a different feature.
 
 To resume in a new chat: "Continue Makabayan Survival from the latest GitHub DEVELOPMENT_PROGRESS.md checkpoint. Read AGENTS.md and the current source first. Use the live Cloudflare URL for testing when available. Commit changes and update progress notes before finishing."
 
@@ -123,6 +123,16 @@ Status: committed on main; revised live rendering pending.
 - Existing map generation and collision unchanged: 36 x 36 tiles, 18 trees, 13 stone nodes (4/3/3/3 by variant), 32 shrubs and 8 berry bushes. Exit marker retained.
 - Verification: JS syntax parsed; generated all four rock shapes with a lightweight geometry test harness, 36/30/42/36 triangles, all finite and nondegenerate. No live WebGL shader compilation or FPS measurement for the new version. Initial contrast is an artistic default subject to owner feedback.
 - Changed files: public/world.js, public/index.html, DEVELOPMENT_PROGRESS.md. Cloudflare settings unchanged. Next: review the updated mist and rocks in the deployed browser, adjust if necessary, then continue resource gathering or owner-directed work.
+
+## v0.1.10 — Custom Character Integration (2026-12-02)
+Status: loader committed on main; binary asset upload pending.
+
+- Owner supplied character_medieval_lowpoly.glb (2,572,732 bytes, 18 mesh nodes, embedded textures, no skeleton or animations). Edited its shoulder/arm/body/nail vertex positions and normals to lower both hands beside the hips. The output character_medieval_arms_down.glb is 2,572,872 bytes; original mesh indices, textures and materials preserved. Static approximate pose, not a rig.
+- Numeric checks: hand centers moved from approximately x +/-0.818, y 1.138 to x +/-0.305, y 0.790 in model space; modified coordinates finite. Live visual inspection and shoulder clipping checks pending.
+- Added Three.js r170 GLTFLoader integration in public/world.js. Fits the model to approximately 1.13 world units tall (retains existing parent scale .64), centers it, aligns feet to terrain, enables shadows and hides the placeholder only after successful load. Movement and collision unchanged.
+- The edited GLB was produced in the chat sandbox, not committed: GitHub connector has no direct binary transfer from that sandbox. Owner must upload the edited file to public/assets/character_medieval_arms_down.glb via GitHub. public/assets/README.md contains the required path. Public distribution requires appropriate asset rights.
+- JS syntax passed; browser asset loading and pose appearance still unverified. Next: upload GLB, verify deployed character, then plan skeletal rig and animations if requested.
+- Changed files: public/world.js, public/index.html, public/assets/README.md, DEVELOPMENT_PROGRESS.md. Cloudflare configuration unchanged.
 
 ## Deploy
 Cloudflare Pages > import existing Git repository > makabayan-survival-game.
