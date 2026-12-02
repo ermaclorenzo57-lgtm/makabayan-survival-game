@@ -5,7 +5,8 @@ export const RECIPES=Object.freeze([
  Object.freeze({id:'pickaxe',ingredients:Object.freeze({wood:3,rock:2})}),
  Object.freeze({id:'hoe',ingredients:Object.freeze({wood:3,rock:2})}),
  Object.freeze({id:'watering_can',ingredients:Object.freeze({wood:4,rock:2})}),
- Object.freeze({id:'chest',ingredients:Object.freeze({wood:5,rock:2})})
+ Object.freeze({id:'chest',ingredients:Object.freeze({wood:5,rock:2})}),
+ Object.freeze({id:'woodbench',ingredients:Object.freeze({wood:8,rock:4})})
 ]);
 export function toolMax(id){return Object.hasOwn(TOOL_DURABILITY,id)?TOOL_DURABILITY[id]:0;}
 
@@ -13,4 +14,6 @@ export const WATER_CAPACITY=6;
 
 export const CHEST_CAPACITY=12;
 
-export const CRAFT_SECONDS=Object.freeze({axe:3,pickaxe:4,hoe:4,watering_can:6,chest:8});
+export const CRAFT_SECONDS=Object.freeze({axe:3,pickaxe:4,hoe:4,watering_can:6,chest:8,woodbench:10});
+
+export const WOODBENCH_CAPACITY=20,PLANK_SECONDS=10;

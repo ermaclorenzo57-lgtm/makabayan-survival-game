@@ -8,6 +8,7 @@ import {holdSlot,getHeldSlot,equipmentSnapshot,restoreEquipment} from './invento
 import {devSettings,setDevSetting,skipToHour} from './dev-settings.js';
 import {loadSave,writeSave} from './save-game.js';
 import {mountChestUI} from './chest-ui.js';
+import {mountBenchUI} from './bench-ui.js';
 import {craftQueue} from './craft-queue.js';
 import {ITEM_NAMES} from './item-icons.js';
 import {worldTime,lightingAt} from './day-night.js';
@@ -409,7 +410,7 @@ document.getElementById('plus').onclick=()=>adjust(-2);document.getElementById('
 renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();adjust(Math.sign(e.deltaY)*1.4)},{passive:false});
 document.getElementById('quality').onclick=()=>{high=!high;renderer.shadowMap.enabled=high;renderer.setPixelRatio(high?Math.min(devicePixelRatio,1.5):1);renderer.setSize(innerWidth,innerHeight);ground.material.needsUpdate=true;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});document.getElementById('quality').textContent='Quality: '+(high?'High':'Low')};
 const keys=new Set();
-const modalOpen=()=>Boolean(document.getElementById('bag-panel')?.open||document.getElementById('craft-panel')?.open||document.getElementById('chest-panel')?.open);
+const modalOpen=()=>Boolean(document.getElementById('bag-panel')?.open||document.getElementById('craft-panel')?.open||document.getElementById('chest-panel')?.open||document.getElementById('bench-panel')?.open);
 const allowed=['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'];
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(allowed.includes(k)&&!modalOpen()){e.preventDefault();keys.add(k)}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
 document.addEventListener('inventory-open',()=>keys.clear());document.addEventListener('crafting-open',()=>keys.clear());
@@ -471,6 +472,16 @@ function drawBuildPiece(p){
  const g=new T.Group(),parts=buildTimber.map(()=>[]);g.userData.buildKey=p.key;scene.add(g);buildMeshes.set(p.key,g);
  function board(x,y,z,w,h,d,mat,rz=0,ry=0){parts[mat].push({x,y,z,w,h,d,rz,ry});}
  function finish(){const obj=new T.Object3D();parts.forEach((list,i)=>{if(!list.length)return;const mesh=new T.InstancedMesh(buildBoxGeo,buildTimber[i],list.length);list.forEach((a,j)=>{obj.position.set(a.x,a.y,a.z);obj.rotation.set(0,a.ry,a.rz);obj.scale.set(a.w,a.h,a.d);obj.updateMatrix();mesh.setMatrixAt(j,obj.matrix);});mesh.castShadow=true;mesh.receiveShadow=true;mesh.computeBoundingSphere();g.add(mesh);});}
+ if(p.type==='woodbench'){
+  g.position.set(p.x+.5,floorY(p),p.z+.5);
+  // Carpenter's trestle, weathered top, cross braces, wooden clamp and plank stock.
+  for(const x of [-.34,.34])for(const z of [-.19,.19]){board(x,.26,z,.105,.52,.11,2);board(x,.04,z,.14,.08,.15,4);}
+  for(const z of [-.19,.19]){board(0,.22,z,.80,.09,.08,1);board(0,.34,z,.78,.065,.07,2,.40);}
+  for(let j=0;j<5;j++){board(0,.54,-.224+j*.112,.91,.09,.107,j%4);for(const x of [-.39,.39])board(x,.589,-.224+j*.112,.018,.014,.018,5);}
+  board(-.34,.62,.20,.16,.08,.23,2);board(-.34,.66,.32,.18,.15,.08,5);board(-.34,.67,.37,.26,.035,.035,1);
+  for(let j=0;j<3;j++)board(.18,.61+j*.038,-.11,.38,.035,.12,3-j%2,0,j*.035);
+  board(.09,.10,0,.64,.06,.42,2);finish();return;
+ }
  if(p.type==='chest'){
   g.position.set(p.x+.5,floorY(p),p.z+.5);
   // Timber coffer, segmented curved lid, iron straps, feet, hinges and clasp.
@@ -509,6 +520,7 @@ if(restored){
  for(const t of restored.floors){const tile=tileAt(t.x,t.z);drawBuildPiece(building.seed('floor',tile));}
  for(const e of restored.edges){const p={...e,key:e.axis+':'+e.x+','+e.z};building.edges.set(p.key,p);drawBuildPiece(p);}
  for(const c of restored.chests||[]){const p=building.seed('chest',tileAt(c.x,c.z));p.storage.restore(c.contents);drawBuildPiece(p);}
+ for(const c of restored.benches||[]){const p=building.seed('woodbench',tileAt(c.x,c.z));p.processor.restore(c.state);p.processor.tick();drawBuildPiece(p);}
  for(const t of restored.farm){const tile={...tileAt(t.x,t.z),wet:t.wet};farm.tiles.set(tile.key,tile);soilMesh(tile);}
  const p=restored.player;if(openAt(p.x,p.z)){player.position.set(p.x,playerGround(p.x,p.z),p.z);player.rotation.y=p.rotation;}
 }else{
@@ -532,10 +544,10 @@ const buildFocus=new T.Vector3(),buildPanel=document.getElementById('build-panel
 function highlightBuild(t,color){
  buildOutline.visible=buildPreview.visible=true;buildOutline.material.color.setHex(color);buildPreview.material.color.setHex(color);const a=buildOutline.geometry.attributes.position,b=previewGeo.attributes.position;
  let coords=[[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]];
- if(buildType!=='floor'&&buildType!=='chest'){const s=buildSide;if(s%2===0)coords=coords.map(([x,z])=>[x,s===2?.80+z*.20:z*.20]);else coords=coords.map(([x,z])=>[s===1?.80+x*.20:x*.20,z]);}
+ if(buildType!=='floor'&&buildType!=='chest'&&buildType!=='woodbench'){const s=buildSide;if(s%2===0)coords=coords.map(([x,z])=>[x,s===2?.80+z*.20:z*.20]);else coords=coords.map(([x,z])=>[s===1?.80+x*.20:x*.20,z]);}
  coords.forEach(([dx,dz],i)=>{const x=t.x+dx,z=t.z+dz,y=Math.max(terrainSurface(x,z,height),building.floors.has(t.key)?floorY(t):-Infinity)+.12;a.setXYZ(i,x,y,z);b.setXYZ(i,x,y-.015,z);});a.needsUpdate=b.needsUpdate=true;
 }
-function refreshBuild(){if(!buildMode)return;const destroying=buildType==='destroy',rotate=document.getElementById('build-rotate');rotate.disabled=destroying||buildType==='floor'||buildType==='chest';placeButton.textContent=destroying?(demolishArmed?'Confirm destroy':'Destroy'):'Place';placeButton.classList.toggle('destroy-action',destroying);demolishOutline.visible=false;
+function refreshBuild(){if(!buildMode)return;const destroying=buildType==='destroy',rotate=document.getElementById('build-rotate');rotate.disabled=destroying||buildType==='floor'||buildType==='chest'||buildType==='woodbench';placeButton.textContent=destroying?(demolishArmed?'Confirm destroy':'Destroy'):'Place';placeButton.classList.toggle('destroy-action',destroying);demolishOutline.visible=false;
  if(destroying){buildOutline.visible=buildPreview.visible=false;const piece=building.pieceAt(demolishKey),mesh=buildMeshes.get(demolishKey),error=building.destroyError(demolishKey);if(mesh){mesh.updateMatrixWorld(true);demolishBounds.setFromObject(mesh);demolishOutline.visible=!demolishBounds.isEmpty();}buildStatus.textContent=error||(demolishArmed?'Confirm permanent removal of '+piece.type+' • no refund':'Selected '+piece.type+' • no refund');placeButton.disabled=!!error;return;}
  if(!buildTarget){buildStatus.textContent='No valid placement — select ground or another structure';placeButton.disabled=true;buildOutline.visible=buildPreview.visible=false;return;}const error=building.validate(buildType,buildTarget,buildSide,canBuild,player.position),cost=BUILD_RECIPES[buildType],slots=inventory.snapshot(),count=id=>slots.reduce((s,i)=>s+(i?.id===id?i.count:0),0),enough=devSettings.freeBuild||Object.entries(cost).every(([id,n])=>count(id)>=n);
  buildStatus.textContent='Lv. 1 '+buildType+' • '+Object.entries(cost).map(([id,n])=>count(id)+'/'+n+' '+ITEM_NAMES[id]).join(' · ')+' • '+(error||(!enough?'Need materials':devSettings.freeBuild?'FREE BUILD':'Ready'));placeButton.disabled=Boolean(error||!enough);highlightBuild(buildTarget,error?0xd47766:0x83dc65);
@@ -547,7 +559,7 @@ function toggleBuild(value){if(value===buildMode)return;buildMode=value;buildPan
  updateGather();
 }
 buildToggle.addEventListener('click',()=>toggleBuild(!buildMode));document.getElementById('build-close').addEventListener('click',()=>toggleBuild(false));
-document.getElementById('build-rotate').addEventListener('click',()=>{if(buildType==='destroy'||buildType==='floor'||buildType==='chest')return;buildSide=(buildSide+1)%4;refreshBuild();});
+document.getElementById('build-rotate').addEventListener('click',()=>{if(buildType==='destroy'||buildType==='floor'||buildType==='chest'||buildType==='woodbench')return;buildSide=(buildSide+1)%4;refreshBuild();});
 document.querySelectorAll('[data-build]').forEach(b=>b.addEventListener('click',()=>{buildType=b.dataset.build;demolishArmed=false;demolishKey=null;document.querySelectorAll('[data-build]').forEach(k=>k.setAttribute('aria-pressed',String(k===b)));autoSelect(buildTarget||farmTarget(player.position,player.rotation.y));}));
 function placeBuild(){if(!buildMode||placeButton.disabled)return;if(buildType==='destroy'){if(building.destroyError(demolishKey)){refreshBuild();return;}if(!demolishArmed){demolishArmed=true;refreshBuild();return;}const result=building.destroy(demolishKey);if(result.piece){removeBuildMesh(result.piece.key);if(result.piece.type==='floor'){restoreBuildCover(result.piece);redrawFloorEdges(result.piece);}player.position.y=playerGround(player.position.x,player.position.z);message('Destroyed '+result.piece.type);demolishKey=null;demolishArmed=false;saveNow();}else message(result.error);refreshBuild();return;}
  if(!buildTarget)return;const target=buildTarget,result=building.place(buildType,target,buildSide,canBuild,player.position,inventory,devSettings.freeBuild);if(result.piece){drawBuildPiece(result.piece);if(result.piece.type==='floor')redrawFloorEdges(result.piece);player.position.y=playerGround(player.position.x,player.position.z);message('Built level 1 '+buildType);autoSelect(target);saveNow();}else{message(result.error);refreshBuild();}}
@@ -565,6 +577,7 @@ document.addEventListener('inventory-open',()=>{if(buildMode)toggleBuild(false);
 function farmingAction(){const item=inventory.snapshot()[getHeldSlot()];if(item?.id!=='hoe'&&item?.id!=='watering_can')return null;const t=farmTarget(player.position,player.rotation.y),p=player.position,near=lake(p.x,p.z)<1.55&&lake(p.x,p.z)>.65;return {...farm.action(item,t,canTill,near),target:t,near};}
 
 const chestUI=mountChestUI(()=>{saveNow();});
+const benchUI=mountBenchUI(()=>{saveNow();});
 const gatherLabel=gatherButton.querySelector('span');
 function message(s){gatherToast.textContent=s;gatherToast.hidden=false;toastUntil=performance.now()+2000;}
 function setAuto(value){auto=value;path=[];autoButton.setAttribute('aria-pressed',String(auto));autoButton.querySelector('span').textContent=auto?'AUTO ON':'AUTO';}
@@ -574,6 +587,7 @@ function updateGather(){
  if(buildMode){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;refreshBuild();return;}
  const action=farmingAction();if(action){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=action.label;gatherButton.setAttribute('aria-label',action.label);if(action.kind==='refill')farmOutline.visible=false;else highlightFarm(action.target,action.kind==='blocked'?0xc07863:0xa9c38b);return;}
  farmOutline.visible=false;
+ const bench=building.nearBench(player.position);if(bench){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent='Open woodworking bench';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  const chest=building.nearChest(player.position);if(chest){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent='Open chest';gatherButton.setAttribute('aria-label','Open wooden chest');return;}
  const door=building.nearDoor(player.position);if(door){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=door.open?'Close door':'Open door';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  const near=nearestResource(resources,player.position),rule=near&&resourceRule(near);
@@ -584,6 +598,7 @@ function pickup(){
  if(modalOpen()||buildMode)return;
  const now=performance.now();if(now-lastHarvest<650)return;
  if(!auto){const action=farmingAction();if(action){const result=farm.apply(action.target,getHeldSlot(),inventory,canTill,action.near);lastHarvest=now;if(result?.tile)soilMesh(result.tile);if(result)saveNow();message(result?.refilled?'Watering can filled':result?.tile?(result.tile.wet?'Soil watered':'Soil tilled')+(result.broken?' • Hoe broke':''):action.label);updateGather();return;}}
+ if(!auto){const bench=building.nearBench(player.position);if(bench){keys.clear();setAuto(false);benchUI.open(bench);lastHarvest=now;return;}}
  if(!auto){const chest=building.nearChest(player.position);if(chest){keys.clear();setAuto(false);chestUI.open(chest);lastHarvest=now;return;}}
  if(!auto){const door=building.nearDoor(player.position);if(door){if(door.open&&edgeDistance(player.position.x,player.position.z,door)<.32){message('Move away from doorway');return;}door.open=!door.open;drawBuildPiece(door);saveNow();lastHarvest=now;updateGather();return;}}
  const result=harvestResource(resources,player.position,inventory,1.45,getHeldSlot());
@@ -610,7 +625,7 @@ function autoStep(dt){
  const angle=Math.atan2(dx,dz);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*15);
 }
 gatherButton.addEventListener('click',()=>{setAuto(false);pickup();});
-addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||modalOpen())return;if(e.key.toLowerCase()==='v'){e.preventDefault();toggleBuild(!buildMode);return;}if(buildMode){if(e.key==='Escape')toggleBuild(false);else if(e.key.toLowerCase()==='r'&&buildType!=='destroy'&&buildType!=='floor'&&buildType!=='chest'){buildSide=(buildSide+1)%4;refreshBuild();}else if(e.key==='Enter'){e.preventDefault();placeBuild();}return;}if(e.key.toLowerCase()==='e'){e.preventDefault();setAuto(false);pickup();}if(e.key.toLowerCase()==='g'){e.preventDefault();keys.clear();setAuto(!auto);}});
+addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||modalOpen())return;if(e.key.toLowerCase()==='v'){e.preventDefault();toggleBuild(!buildMode);return;}if(buildMode){if(e.key==='Escape')toggleBuild(false);else if(e.key.toLowerCase()==='r'&&buildType!=='destroy'&&buildType!=='floor'&&buildType!=='chest'&&buildType!=='woodbench'){buildSide=(buildSide+1)%4;refreshBuild();}else if(e.key==='Enter'){e.preventDefault();placeBuild();}return;}if(e.key.toLowerCase()==='e'){e.preventDefault();setAuto(false);pickup();}if(e.key.toLowerCase()==='g'){e.preventDefault();keys.clear();setAuto(!auto);}});
 addEventListener('blur',()=>setAuto(false));
 updateGather();
 document.addEventListener('held-item-change',updateGather);
@@ -636,7 +651,7 @@ function saveNow(){
  if(!saveReady)return false;
  if(loadedSave.status==='invalid'){saveMessage('Save protected: invalid data');return false;}
  const p=player.position,rotation=Math.atan2(Math.sin(player.rotation.y),Math.cos(player.rotation.y));
- const ok=writeSave(saveStorage,{craftJob:craftQueue.snapshot(),inventory:inventory.snapshot(),equipment:equipmentSnapshot(),player:{x:p.x,z:p.z,rotation},seconds:worldSeconds,resources:resources.map(n=>({id:n.id,hits:n.hits||0,ripe:n.ripe,quantity:n.quantity})),floors:[...building.floors.values()],edges:[...building.edges.values()],chests:[...building.chests.values()].map(c=>({x:c.x,z:c.z,type:c.type,level:c.level,contents:c.storage.snapshot()})),farm:[...farm.tiles.values()]});
+ const ok=writeSave(saveStorage,{craftJob:craftQueue.snapshot(),inventory:inventory.snapshot(),equipment:equipmentSnapshot(),player:{x:p.x,z:p.z,rotation},seconds:worldSeconds,resources:resources.map(n=>({id:n.id,hits:n.hits||0,ripe:n.ripe,quantity:n.quantity})),floors:[...building.floors.values()],edges:[...building.edges.values()],chests:[...building.chests.values()].map(c=>({x:c.x,z:c.z,type:c.type,level:c.level,contents:c.storage.snapshot()})),benches:[...building.benches.values()].map(b=>({x:b.x,z:b.z,type:b.type,level:b.level,state:b.processor.snapshot()})),farm:[...farm.tiles.values()]});
  saveMessage(ok?'Saved locally':'Save unavailable');return ok;
 }
 let savePending=false;
@@ -659,7 +674,7 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
  dir.set(right-forward,0,-right-forward);if(buildMode&&dir.lengthSq()){dir.normalize();buildFocus.x=clamp(buildFocus.x+dir.x*13*dt,-HALF,HALF);buildFocus.z=clamp(buildFocus.z+dir.z*13*dt,-HALF,HALF);}else if(!modalOpen()&&dir.lengthSq()){dir.normalize();const dx=dir.x*PLAYER_SPEED*dt,dz=dir.z*PLAYER_SPEED*dt;const p=player.position;if(openAt(p.x+dx,p.z))p.x+=dx;if(openAt(p.x,p.z+dz))p.z+=dz;p.y=playerGround(p.x,p.z);const angle=Math.atan2(dir.x,dir.z);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*15)}
  autoStep(dt);
  focus.lerp(buildMode?buildFocus:player.position,1-Math.exp(-dt*8));desired.copy(focus).add(offset);camera.position.copy(desired);camera.lookAt(focus);
- if(clock.elapsedTime-lastCraftTick>=.2){lastCraftTick=clock.elapsedTime;if(craftQueue.snapshot())updateCrafting();}
+ if(clock.elapsedTime-lastCraftTick>=.2){lastCraftTick=clock.elapsedTime;if(craftQueue.snapshot())updateCrafting();let changed=false;for(const b of building.benches.values())if(b.processor.tick())changed=true;benchUI.render();if(changed)saveNow();}
  worldSeconds+=dt;const time=worldTime(worldSeconds);updateLighting(time);if(clock.elapsedTime-lastSave>=2){lastSave=clock.elapsedTime;saveNow();}
  renderer.render(scene,camera);
  if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;updateTimeHUD(time);const p=player.position;updateGather();if(!gatherToast.hidden&&performance.now()>toastUntil)gatherToast.hidden=true;ctx.drawImage(base,0,0);for(const t of building.floors.values()){ctx.fillStyle='#af8c61';ctx.fillRect(mapCoord(t.x),mapCoord(t.z),MAP_SCALE,MAP_SCALE);}for(const c of building.chests.values()){ctx.fillStyle='#d2aa71';ctx.fillRect(mapCoord(c.x)+1,mapCoord(c.z)+1,Math.max(1,MAP_SCALE-2),Math.max(1,MAP_SCALE-2));}for(const t of farm.tiles.values()){ctx.fillStyle=t.wet?'#50433b':'#987350';ctx.fillRect(mapCoord(t.x),mapCoord(t.z),MAP_SCALE,MAP_SCALE);}ctx.fillStyle='#30452d';for(const t of trunks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),({small:1.15,medium:1.65,large:2.25}[t.sizeTier]||1.4),0,Math.PI*2);ctx.fill()}ctx.fillStyle='#a6a59a';for(const t of rocks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.2,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#d0c9af';for(const t of looseRocks){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-.7,mapCoord(t.z)-.7,1.4,1.4)}ctx.fillStyle='#ab8c60';for(const t of looseLogs){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-1.2,mapCoord(t.z)-.6,2.4,1.2)}ctx.fillStyle='#cf6561';for(const t of berryBushes){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);ctx.fill()}ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=zoneDistance(p.x,p.z)<EXIT_BAND?'Zone boundary — world travel not unlocked':clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • 36 × 36 • '+Math.round(p.x)+', '+Math.round(p.z)}

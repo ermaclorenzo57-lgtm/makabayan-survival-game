@@ -45,13 +45,14 @@ export function createInventory(capacity=16){
   commit(next,map);return true;
  }
  function sort(){
-  const order=['axe','pickaxe','hoe','watering_can','chest','wood','rock','berries'],rank=id=>{const i=order.indexOf(id);return i<0?order.length:i;};
+  const order=['axe','pickaxe','hoe','watering_can','chest','woodbench','wood','plank','rock','berries'],rank=id=>{const i=order.indexOf(id);return i<0?order.length:i;};
   const sorted=snapshot().map((item,index)=>({item,index})).filter(e=>e.item).sort((a,b)=>rank(a.item.id)-rank(b.item.id)||a.item.name.localeCompare(b.item.name)||a.index-b.index);
   const next=Array(capacity).fill(null),map=Array(capacity).fill(-1);let cursor=0;
   for(const {item,index} of sorted){let dest=-1;if(stackable(item)&&cursor&&next[cursor-1]?.id===item.id&&next[cursor-1].count<20){const n=Math.min(item.count,20-next[cursor-1].count);next[cursor-1].count+=n;item.count-=n;dest=cursor-1;}if(item.count){dest=cursor;next[cursor++]=item;}map[index]=dest;}
   commit(next,map);return true;
  }
  const api={capacity,snapshot,findTool,move,sort,
+  transferInto(index,target,dest){if(!validIndex(index)||!slots[index]||!target||target===api||!Number.isInteger(dest)||dest<0||dest>=target.capacity)return false;const next=snapshot(),item=next[index],other=target.snapshot()[dest];if(!other){if(!target.setSlot(dest,item))return false;next[index]=null;}else if(stackable(item)&&other.id===item.id){const n=Math.min(item.count,20-other.count);if(n<1)return false;if(!target.setSlot(dest,{...other,count:other.count+n}))return false;item.count-=n;if(!item.count)next[index]=null;}else{return false;}commit(next);return true;},
   transferTo(index,target,limit=Infinity){if(!validIndex(index)||!slots[index]||!target||target===api||!(limit>0))return false;const next=snapshot(),item=next[index],count=Math.min(item.count,Math.floor(limit));if(count<1||!target.addItem({...item,count},20))return false;item.count-=count;if(!item.count)next[index]=null;commit(next);return true;},
   transferAll(target){let moved=0;if(target&&target!==api)for(let index=0;index<capacity;index++){const item=slots[index];if(!item)continue;let count=item.count;if(stackable(item)){const space=target.snapshot().reduce((n,s)=>n+(s===null?20:s.id===item.id?Math.max(0,20-s.count):0),0);count=Math.min(count,space);}if(count>0&&api.transferTo(index,target,count))moved+=count;}return {moved,remaining:slots.reduce((n,i)=>n+(i?.count||0),0)};},
   restore(saved){if(!Array.isArray(saved)||saved.length!==capacity)return false;const next=[];for(const entry of saved){if(entry===null){next.push(null);continue;}if(!entry||!Object.hasOwn(ITEM_NAMES,entry.id)||entry.count>20)return false;const item=normalize({...entry,name:ITEM_NAMES[entry.id]});if(!item)return false;next.push(item);}commit(next);return true;},
@@ -128,7 +129,7 @@ function mountInventory(inventory){
   document.addEventListener('quick-slots-change',render);
   for(const b of document.querySelectorAll('[data-assign-quick]'))b.addEventListener('click',()=>{if(quickSlots.assign(Number(b.dataset.assignQuick),selected,slots)){if(heldIndex===selected){returnPocket=-1;setHeld(-1);}else{renderQuick();document.dispatchEvent(new Event('quick-slots-change'));}}});
   function open(){
-    if(panel.open||document.getElementById('craft-panel')?.open||document.getElementById('chest-panel')?.open)return;
+    if(panel.open||document.getElementById('craft-panel')?.open||(document.getElementById('chest-panel')?.open||document.getElementById('bench-panel')?.open))return;
     selected=-1;render();panel.showModal();button.setAttribute('aria-expanded','true');
     document.dispatchEvent(new Event('inventory-open'));
   }
@@ -143,7 +144,7 @@ function mountInventory(inventory){
   });
   document.addEventListener('keydown',event=>{
     if(event.repeat||event.ctrlKey||event.altKey||event.metaKey||event.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName||''))return;
-    if(event.key.toLowerCase()==='b'&&!document.getElementById('craft-panel')?.open&&!document.getElementById('chest-panel')?.open){event.preventDefault();panel.open?shut():open();}
+    if(event.key.toLowerCase()==='b'&&!document.getElementById('craft-panel')?.open&&!(document.getElementById('chest-panel')?.open||document.getElementById('bench-panel')?.open)){event.preventDefault();panel.open?shut():open();}
     else if(event.key==='Escape'&&panel.open){event.preventDefault();shut();}
   });
 }
@@ -212,5 +213,5 @@ if(typeof document!=='undefined'){
  inventory.subscribe((slots,remap)=>{if(remap){if(heldIndex>=0)heldIndex=remap[heldIndex]??-1;quickSlots.remap(remap,slots,heldIndex);}renderHeld(slots);renderQuick(slots);});mountInventory(inventory);setHeld(-1);
  document.getElementById('held-item').addEventListener('click',()=>heldIndex>=0?holdSlot(-1):document.getElementById('bag-toggle').click());
  for(const b of document.querySelectorAll('[data-quick]'))b.addEventListener('click',()=>activateQuick(Number(b.dataset.quick)));
- document.addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')||document.getElementById('bag-panel')?.open||document.getElementById('craft-panel')?.open||document.getElementById('chest-panel')?.open)return;if(/^[1-3]$/.test(e.key)){e.preventDefault();activateQuick(Number(e.key)-1);}else if(e.key==='0'){e.preventDefault();holdSlot(-1);}});
+ document.addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')||document.getElementById('bag-panel')?.open||document.getElementById('craft-panel')?.open||(document.getElementById('chest-panel')?.open||document.getElementById('bench-panel')?.open))return;if(/^[1-3]$/.test(e.key)){e.preventDefault();activateQuick(Number(e.key)-1);}else if(e.key==='0'){e.preventDefault();holdSlot(-1);}});
 }

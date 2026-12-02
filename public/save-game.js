@@ -1,15 +1,17 @@
 import {CRAFT_SECONDS} from './crafting-rules.js';
+import {validBenchState} from './woodbench.js';
 export const SAVE_KEY='makabayan-survival:woodland:save',SAVE_VERSION=1;
 const int=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
 const number=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
 const coord=(p,edge=false)=>p&&int(p.x,-16,edge?16:15)&&int(p.z,-16,edge?16:15);
-const validSavedItem=i=>i===null||(i&&['axe','pickaxe','hoe','watering_can','chest','wood','rock','berries'].includes(i.id)&&int(i.count,1,20)&&(i.id==='watering_can'?i.count===1&&int(i.water,0,6):['axe','pickaxe','hoe'].includes(i.id)?i.count===1&&int(i.durability,1,i.id==='hoe'?40:30):true));
+const validSavedItem=i=>i===null||(i&&['axe','pickaxe','hoe','watering_can','chest','woodbench','plank','wood','rock','berries'].includes(i.id)&&int(i.count,1,20)&&(i.id==='watering_can'?i.count===1&&int(i.water,0,6):['axe','pickaxe','hoe'].includes(i.id)?i.count===1&&int(i.durability,1,i.id==='hoe'?40:30):true));
 export function validateSave(s){
  if(!s||s.version!==SAVE_VERSION||s.seed!==9327||!Array.isArray(s.inventory)||s.inventory.length!==16||!s.equipment||!Array.isArray(s.equipment.pockets)||s.equipment.pockets.length!==3||!s.player||!number(s.player.x,-18,18)||!number(s.player.z,-18,18)||!number(s.player.rotation,-1e6,1e6)||!number(s.seconds,0,1e12))return false;
  if(!Array.isArray(s.resources)||s.resources.length>100||!Array.isArray(s.floors)||s.floors.length>1024||!Array.isArray(s.edges)||s.edges.length>2200||!Array.isArray(s.farm)||s.farm.length>1024)return false;
  if(!s.inventory.every(validSavedItem))return false;
  if(s.craftJob!==undefined&&s.craftJob!==null){const j=s.craftJob;if(!j||!Object.hasOwn(CRAFT_SECONDS,j.id)||!number(j.startedAt,0,8.64e15)||!number(j.finishAt,0,8.64e15)||j.finishAt-j.startedAt!==CRAFT_SECONDS[j.id]*1000)return false;}
  if(s.chests!==undefined){if(!Array.isArray(s.chests)||s.chests.length>1024)return false;const floorKeys=new Set(s.floors.map(t=>t?.x+','+t?.z)),seen=new Set();for(const c of s.chests){if(!coord(c)||c.type!=='chest'||c.level!==1||!floorKeys.has(c.x+','+c.z)||seen.has(c.x+','+c.z)||!Array.isArray(c.contents)||c.contents.length!==12||!c.contents.every(validSavedItem))return false;seen.add(c.x+','+c.z);}}
+ if(s.benches!==undefined){if(!Array.isArray(s.benches)||s.benches.length>1024)return false;const floorKeys=new Set(s.floors.map(t=>t?.x+','+t?.z)),seen=new Set((s.chests||[]).map(t=>t.x+','+t.z));for(const b of s.benches){const key=b?.x+','+b?.z;if(!coord(b)||b.type!=='woodbench'||b.level!==1||!floorKeys.has(key)||seen.has(key)||!validBenchState(b.state))return false;seen.add(key);}}
  if(!s.resources.every(r=>r&&typeof r.id==='string'&&r.id.length<80&&int(r.hits,0,5)&&typeof r.ripe==='boolean'&&int(r.quantity,0,5)))return false;
  if(!s.floors.every(t=>coord(t)&&t.type==='floor'&&t.level===1)||!s.edges.every(e=>coord(e,true)&&['x','z'].includes(e.axis)&&['wall','door','window'].includes(e.type)&&e.level===1&&typeof e.open==='boolean')||!s.farm.every(t=>coord(t)&&typeof t.wet==='boolean'))return false;
  return true;
