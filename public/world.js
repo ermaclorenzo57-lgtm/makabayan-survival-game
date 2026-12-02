@@ -7,6 +7,7 @@ import {nearestResource,harvestResource,resourceRule,findGatherPath,assignSizeTi
 import {holdSlot,getHeldSlot} from './inventory.js';
 import {ITEM_NAMES} from './item-icons.js';
 import {worldTime,lightingAt} from './day-night.js';
+import {createFarm,farmTarget,terrainSurface} from './farming.js';
 const SIZE=36, HALF=SIZE/2, STEP=.5, WATER=-0.75, SEED=9327;
 const BUILD_TILE=1, SPAWN_CLEAR=2.5, SPAWN_X=0, SPAWN_Z=0;
 const PLAYER_SCALE=.64, PLAYER_RADIUS=.19, PLAYER_SPEED=4.3, TREE_LIMIT=18; // 36 x 36 one-unit tiles; construction is not implemented yet.
@@ -346,10 +347,11 @@ for(let kind=0;kind<3;kind++){
 
 
 for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<SPAWN_CLEAR||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.25+rand()*.75;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0x363d30,0x292f28,0x45493a,0x30382e])})}
+const grassBatches=[];
 const grassMaterial=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:T.DoubleSide,roughness:1});
 for(let variant=0;variant<3;variant++){
  const data=grassTuft(variant),geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(data.positions,3));geo.setAttribute('color',new T.Float32BufferAttribute(data.colors,3));geo.computeVertexNormals();
- const group=grass.filter((p,i)=>i%3===variant);if(group.length)batch(geo,grassMaterial,group,false);
+ const group=grass.filter((p,i)=>i%3===variant);if(group.length)grassBatches.push({mesh:batch(geo,grassMaterial,group,false),group});
 }
 // Sparse ground litter, independent from resource generation and collision.
 const litter=[],gravel=[],detailRand=random(SEED+851);
@@ -416,12 +418,35 @@ bc.strokeStyle='#b4bb94';bc.lineWidth=1.5;bc.setLineDash([4,3]);bc.strokeRect(3,
 const gatherButton=document.getElementById('gather'),gatherToast=document.getElementById('gather-toast');
 const resources=[...trunks,...rocks,...berryBushes,...looseRocks,...looseLogs],autoButton=document.getElementById('auto-gather');
 let toastUntil=0,lastHarvest=-Infinity,auto=false,path=[];
+const farm=createFarm(),soilMeshes=new Map(),drySoil=new T.MeshStandardMaterial({vertexColors:true,roughness:1}),wetSoil=new T.MeshStandardMaterial({vertexColors:true,color:0x85817b,roughness:.82});
+const hideCoverMatrix=new T.Matrix4().makeScale(0,0,0);
+function clearGrass(t){for(const {mesh,group} of grassBatches){let changed=false;group.forEach((p,i)=>{if(Math.floor(p.x)===t.x&&Math.floor(p.z)===t.z){mesh.setMatrixAt(i,hideCoverMatrix);changed=true;}});if(changed)mesh.instanceMatrix.needsUpdate=true;}}
+function clearTile(t){
+ if(t.x< -HALF+2||t.x+1>HALF-2||t.z< -HALF+2||t.z+1>HALF-2)return false;
+ let min=Infinity,max=-Infinity;for(const dx of [0,.5,1])for(const dz of [0,.5,1]){const y=height(t.x+dx,t.z+dz);if(y<WATER+.2||lake(t.x+dx,t.z+dz)<1.22)return false;min=Math.min(min,y);max=Math.max(max,y);}
+ if(max-min>.45)return false;
+ const overlap=(p,r)=>Math.hypot(Math.max(0,Math.abs(p.x-t.x-.5)-.5),Math.max(0,Math.abs(p.z-t.z-.5)-.5))<r;
+ return !colliders.some(c=>(!c.node||c.node.ripe)&&overlap(c,c.r+.12))&&!resources.some(n=>(n.ripe||n.type==='berry_bush')&&overlap(n,.32))&&!shrubs.some(n=>overlap(n,.45));
+}
+const canTill=t=>clearTile(t);
+function soilMesh(tile){
+ let mesh=soilMeshes.get(tile.key);if(mesh){mesh.material=tile.wet?wetSoil:drySoil;return;}
+ const geo=new T.PlaneGeometry(.94,.94,12,12);geo.rotateX(-Math.PI/2);const a=geo.attributes.position,c=[],col=new T.Color();
+ for(let i=0;i<a.count;i++){const x=tile.x+.5+a.getX(i),z=tile.z+.5+a.getZ(i),ridge=Math.pow(.5+.5*Math.cos((z-tile.z)*Math.PI*8),3);a.setXYZ(i,x,terrainSurface(x,z,height)+.022+.042*ridge,z);col.setHex(0x796044).multiplyScalar(.68+ridge*.27+hash(i,tile.x*31+tile.z)*.13);c.push(col.r,col.g,col.b);}
+ geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.computeVertexNormals();mesh=new T.Mesh(geo,drySoil);mesh.receiveShadow=true;scene.add(mesh);soilMeshes.set(tile.key,mesh);clearGrass(tile);
+}
+const farmOutline=new T.LineLoop(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xd1b77d,depthWrite:false}));farmOutline.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(24),3));farmOutline.visible=false;farmOutline.frustumCulled=false;scene.add(farmOutline);
+function highlightFarm(t,color){farmOutline.visible=true;farmOutline.material.color.setHex(color);const a=farmOutline.geometry.attributes.position;[[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]].forEach(([dx,dz],i)=>{const x=t.x+dx,z=t.z+dz;a.setXYZ(i,x,terrainSurface(x,z,height)+.09,z);});a.needsUpdate=true;}
+function farmingAction(){const item=inventory.snapshot()[getHeldSlot()];if(item?.id!=='hoe'&&item?.id!=='watering_can')return null;const t=farmTarget(player.position,player.rotation.y),p=player.position,near=lake(p.x,p.z)<1.55&&lake(p.x,p.z)>.65;return {...farm.action(item,t,canTill,near),target:t,near};}
+
 const gatherLabel=gatherButton.querySelector('span');
 function message(s){gatherToast.textContent=s;gatherToast.hidden=false;toastUntil=performance.now()+2000;}
 function setAuto(value){auto=value;path=[];autoButton.setAttribute('aria-pressed',String(auto));autoButton.querySelector('span').textContent=auto?'AUTO ON':'AUTO';}
 autoButton.addEventListener('click',()=>{keys.clear();setAuto(!auto);});
 document.addEventListener('inventory-open',()=>setAuto(false));document.addEventListener('crafting-open',()=>setAuto(false));
 function updateGather(){
+ const action=farmingAction();if(action){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=action.label;gatherButton.setAttribute('aria-label',action.label);if(action.kind==='refill')farmOutline.visible=false;else highlightFarm(action.target,action.kind==='blocked'?0xc07863:0xa9c38b);return;}
+ farmOutline.visible=false;
  const near=nearestResource(resources,player.position),rule=near&&resourceRule(near);
  gatherButton.hidden=!near;gatherButton.disabled=!near;
  if(rule){gatherLabel.textContent=rule.label+(near.sizeTier?' '+near.sizeTier+' '+(near.type==='tree'?'tree':'boulder'):'')+(rule.hits>1?' '+(near.hits||0)+'/'+rule.hits:'');gatherButton.setAttribute('aria-label',rule.label+' nearby resource');}
@@ -429,6 +454,7 @@ function updateGather(){
 function pickup(){
  if(modalOpen())return;
  const now=performance.now();if(now-lastHarvest<650)return;
+ if(!auto){const action=farmingAction();if(action){const result=farm.apply(action.target,getHeldSlot(),inventory,canTill,action.near);lastHarvest=now;if(result?.tile)soilMesh(result.tile);message(result?.refilled?'Watering can filled':result?.tile?(result.tile.wet?'Soil watered':'Soil tilled')+(result.broken?' • Hoe broke':''):action.label);updateGather();return;}}
  const result=harvestResource(resources,player.position,inventory,1.45,getHeldSlot());
  if(result.status==='out_of_range')return;
  lastHarvest=now;
@@ -466,6 +492,7 @@ gatherButton.addEventListener('click',()=>{setAuto(false);pickup();});
 addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||modalOpen())return;if(e.key.toLowerCase()==='e'){e.preventDefault();setAuto(false);pickup();}if(e.key.toLowerCase()==='g'){e.preventDefault();keys.clear();setAuto(!auto);}});
 addEventListener('blur',()=>setAuto(false));
 updateGather();
+document.addEventListener('held-item-change',updateGather);
 const info=document.getElementById('info'),clock=new T.Clock(),focus=player.position.clone(),dir=new T.Vector3(),desired=new T.Vector3();
 camera.position.copy(focus).add(offset);camera.lookAt(focus);let lastHUD=0;
 const timeHUD=document.getElementById('world-time'),timeText=document.getElementById('world-clock'),timePhase=document.getElementById('world-phase');

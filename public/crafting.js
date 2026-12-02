@@ -1,6 +1,6 @@
 import {inventory} from './inventory.js';
 import {ITEM_NAMES,renderItemIcon,getItemLore} from './item-icons.js';
-import {RECIPES,toolMax} from './crafting-rules.js';
+import {RECIPES,toolMax,WATER_CAPACITY} from './crafting-rules.js';
 function mountCrafting(){
  const panel=document.getElementById('craft-panel'),toggle=document.getElementById('craft-toggle'),close=document.getElementById('craft-close'),list=document.getElementById('craft-recipes'),status=document.getElementById('craft-status');
  if(!panel||!toggle||!close||!list||!status)return;
@@ -8,7 +8,7 @@ function mountCrafting(){
   const card=document.createElement('article');card.className='recipe-card';
   const icon=document.createElement('div');icon.className='recipe-icon';renderItemIcon(icon,recipe.id);
   const heading=document.createElement('h3');heading.textContent=ITEM_NAMES[recipe.id];
-  const durability=document.createElement('p');durability.className='recipe-meta';durability.textContent='Durability: '+toolMax(recipe.id)+' / '+toolMax(recipe.id);
+  const durability=document.createElement('p');durability.className='recipe-meta';durability.textContent=recipe.id==='watering_can'?'Capacity: '+WATER_CAPACITY+' tiles • craft empty':'Durability: '+toolMax(recipe.id)+' / '+toolMax(recipe.id);
   const lore=document.createElement('p');lore.className='recipe-lore';lore.textContent=getItemLore(recipe.id).description;
   const ingredients=document.createElement('div');ingredients.className='recipe-ingredients';
   const requirements=Object.entries(recipe.ingredients).map(([id,count])=>{

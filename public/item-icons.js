@@ -2,11 +2,13 @@
 export const ITEM_ICONS=Object.freeze({
   "axe": "./assets/items/axe.svg",
   "pickaxe": "./assets/items/pickaxe.svg",
+  "hoe": "./assets/items/hoe.svg",
+  "watering_can": "./assets/items/watering_can.svg",
   "wood": "./assets/items/wood.svg",
   "rock": "./assets/items/rock.svg",
   "berries": "./assets/items/berries.svg"
 });
-export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',wood:'Wood',rock:'Rock',berries:'Berries'});
+export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',wood:'Wood',rock:'Rock',berries:'Berries'});
 // Original in-world lore; descriptive flavor is separate from implemented mechanics.
 export const ITEM_LORE=Object.freeze({
   "axe": {
@@ -19,6 +21,8 @@ export const ITEM_LORE=Object.freeze({
     "description": "A weathered stone pick on a wooden haft, a relic of those who once sought shelter beneath the hills. The earth answers each strike with an echo from somewhere deeper.",
     "use": "Used to mine boulders. Loses durability on each successful mining hit; craft a replacement when it breaks."
   },
+  "hoe": {"category":"Farming tool","description":"A humble stone blade carried by those who still believe the earth can give life beneath the mist.","use":"Equip and till clear land. Each new tile costs one durability."},
+  "watering_can": {"category":"Farming tool","description":"A weathered vessel sealed with dark resin, carrying a little of the pond's quiet life into the barren earth.","use":"Equip near the pond to refill six charges. Water tilled soil one tile at a time."},
   "wood": {
     "category": "Resource",
     "description": "Weathered timber from a forest that has outlived its settlements. Even when the mist swallows the road, its grain remembers the warmth of a home.",

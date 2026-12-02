@@ -1,5 +1,5 @@
 import {ITEM_NAMES,renderItemIcon,getItemLore} from './item-icons.js';
-import {toolMax,RECIPES} from './crafting-rules.js';
+import {toolMax,RECIPES,WATER_CAPACITY} from './crafting-rules.js';
 import {createQuickSlots} from './quick-slots.js';
 // Inventory state and HUD. Gathering and persistence are intentionally separate.
 export function createInventory(){
@@ -9,6 +9,7 @@ export function createInventory(){
  const valid=i=>i&&typeof i.id==='string'&&i.id.trim()&&typeof i.name==='string'&&i.name.trim()&&Number.isSafeInteger(i.count)&&i.count>0;
  function normalize(i){
   if(!valid(i))return null;
+  if(i.id==='watering_can'){const water=i.water??0;if(i.count!==1||!Number.isInteger(water)||water<0||water>WATER_CAPACITY)return null;return {id:i.id,name:i.name,count:1,water};}
   const max=toolMax(i.id);
   if(max){const d=i.durability??max;if(i.count!==1||!Number.isInteger(d)||d<1||d>max)return null;return {id:i.id,name:i.name,count:1,durability:d};}
   return {id:i.id,name:i.name,count:i.count};
@@ -17,7 +18,7 @@ export function createInventory(){
  function insert(next,item,maxStack=20){
   if(!valid(item)||!Number.isSafeInteger(maxStack)||maxStack<1)return false;
   const max=toolMax(item.id);
-  if(max){if(item.count!==1)return false;const n=normalize(item),i=next.indexOf(null);if(!n||i<0)return false;next[i]=n;return true;}
+  if(max||item.id==='watering_can'){if(item.count!==1)return false;const n=normalize(item),i=next.indexOf(null);if(!n||i<0)return false;next[i]=n;return true;}
   let remaining=item.count;
   for(const slot of next){if(!remaining)break;if(slot?.id!==item.id||slot.count>=maxStack)continue;const n=Math.min(remaining,maxStack-slot.count);slot.count+=n;remaining-=n;}
   for(let i=0;i<capacity&&remaining;i++){if(next[i])continue;const n=Math.min(remaining,maxStack);next[i]={id:item.id,name:item.name,count:n};remaining-=n;}
@@ -39,6 +40,8 @@ export function createInventory(){
   addItem(item,maxStack=20){const next=snapshot();if(!insert(next,item,maxStack))return false;commit(next);return true;},
   craftStatus(id){return planCraft(id).status;},
   craft(id){const p=planCraft(id);if(p.status==='crafted')commit(p.next);return p.status;},
+  spend(materials){const next=snapshot();for(const [id,count] of Object.entries(materials)){if(!Number.isSafeInteger(count)||count<1||toolMax(id)||id==='watering_can')return false;let left=count;for(let i=0;i<capacity&&left;i++){const s=next[i];if(s?.id!==id)continue;const n=Math.min(left,s.count);s.count-=n;left-=n;if(!s.count)next[i]=null;}if(left)return false;}commit(next);return true;},
+  changeWater(index,refill=false){if(!validIndex(index)||slots[index]?.id!=='watering_can')return false;const next=snapshot(),can=next[index];if(refill){if(can.water===WATER_CAPACITY)return false;can.water=WATER_CAPACITY;}else{if(can.water<1)return false;can.water--;}commit(next);return true;},
   useTool(id,reward=null,preferred=-1){
    const index=findTool(id,preferred);if(index<0)return {status:'missing_tool'};
    const next=snapshot(),tool=next[index];tool.durability--;const broken=tool.durability===0;if(broken)next[index]=null;
@@ -73,7 +76,7 @@ function mountInventory(inventory){
       cell.classList.toggle('occupied',Boolean(item));
       cell.setAttribute('aria-pressed',String(selected===index));
       cell.setAttribute('aria-label','Slot '+(index+1)+': '+(item?item.name+', '+item.count:'empty'));
-      cell.title=item?item.name+(toolMax(item.id)?' • '+item.durability+'/'+toolMax(item.id):' × '+item.count):'Empty slot';
+      cell.title=item?item.name+(item.id==='watering_can'?' • Water '+item.water+'/'+WATER_CAPACITY:toolMax(item.id)?' • '+item.durability+'/'+toolMax(item.id):' × '+item.count):'Empty slot';
       name.textContent=item?item.name:'';
       quantity.textContent=item&&item.count>1?String(item.count):'';
     });
@@ -83,7 +86,7 @@ function mountInventory(inventory){
     const hold=document.getElementById('bag-hold');hold.disabled=!item;hold.textContent=item&&heldIndex===selected?'Unequip':'Hold item';
     for(const b of document.querySelectorAll('[data-assign-quick]')){const n=Number(b.dataset.assignQuick),ref=quickSlots.get(n,slots);b.disabled=!item;b.setAttribute('aria-pressed',String(ref?.index===selected));b.textContent=ref?.index===selected?'Clear '+(n+1):heldIndex===selected?'Stow '+(n+1):'Slot '+(n+1);b.title=ref?ref.item.name:'Unassigned';}
     title.textContent=selected<0?'No item selected':item?item.name:'Empty slot';
-    info.textContent=selected<0?'Select a backpack slot to inspect its contents.':item?(toolMax(item.id)?'Durability: '+item.durability+' / '+toolMax(item.id):'Quantity: '+item.count):'This slot is available for gathered items.';
+    info.textContent=selected<0?'Select a backpack slot to inspect its contents.':item?(item.id==='watering_can'?'Water: '+item.water+' / '+WATER_CAPACITY:toolMax(item.id)?'Durability: '+item.durability+' / '+toolMax(item.id):'Quantity: '+item.count):'This slot is available for gathered items.';
     const lore=item?getItemLore(item.id):null;
     lorePanel.hidden=!lore;
     category.textContent=lore?.category||'';
@@ -141,10 +144,10 @@ function activateQuick(n){
 export function getHeldSlot(){return heldIndex;}
 function updateDurability(el,item){
  if(!el)return;
- const max=toolMax(item?.id),ratio=max?item.durability/max:0;
+ const isCan=item?.id==='watering_can',max=isCan?WATER_CAPACITY:toolMax(item?.id),ratio=max?(isCan?item.water:item.durability)/max:0;
  el.hidden=!max;
  el.style.setProperty('--durability',Math.max(0,Math.min(1,ratio))*100+'%');
- el.dataset.condition=ratio<=.25?'low':ratio<=.5?'worn':'good';
+ el.dataset.condition=isCan?'water':ratio<=.25?'low':ratio<=.5?'worn':'good';
 }
 function renderHeld(slots=inventory.snapshot()){
  const item=slots[heldIndex];
@@ -152,7 +155,7 @@ function renderHeld(slots=inventory.snapshot()){
  const active=slots[heldIndex];
  if(typeof document==='undefined')return;
  const slot=document.getElementById('held-item');
- if(slot){const item=active;const art=slot.querySelector('.held-icon');if(item){renderItemIcon(art,item.id);}else if(art.dataset.iconId!=='__fist'){art.dataset.iconId='__fist';art.replaceChildren();const img=document.createElement('img');img.src='./assets/ui/fist.svg';img.alt='';img.draggable=false;art.append(img);}slot.querySelector('.held-name').textContent=item?.name||'';slot.classList.toggle('is-empty',!item);updateDurability(slot.querySelector('.held-durability'),item);slot.querySelector('.held-condition').textContent=toolMax(item?.id)?item.durability+'/'+toolMax(item.id):'';slot.setAttribute('aria-label',item?'Held item: '+item.name+(toolMax(item.id)?', durability '+item.durability+'/'+toolMax(item.id):'')+'; unequip':'Fist; open inventory');}
+ if(slot){const item=active;const art=slot.querySelector('.held-icon');if(item){renderItemIcon(art,item.id);}else if(art.dataset.iconId!=='__fist'){art.dataset.iconId='__fist';art.replaceChildren();const img=document.createElement('img');img.src='./assets/ui/fist.svg';img.alt='';img.draggable=false;art.append(img);}slot.querySelector('.held-name').textContent=item?.name||'';slot.classList.toggle('is-empty',!item);updateDurability(slot.querySelector('.held-durability'),item);slot.querySelector('.held-condition').textContent=item?.id==='watering_can'?item.water+'/'+WATER_CAPACITY+' water':toolMax(item?.id)?item.durability+'/'+toolMax(item.id):'';slot.setAttribute('aria-label',item?'Held item: '+item.name+(item.id==='watering_can'?', water '+item.water+'/'+WATER_CAPACITY:toolMax(item.id)?', durability '+item.durability+'/'+toolMax(item.id):'')+'; unequip':'Fist; open inventory');}
 }
 function setHeld(index){
  const slots=inventory.snapshot(),item=slots[index];heldIndex=item?index:-1;heldItemId=item?.id??null;
