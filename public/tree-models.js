@@ -6,6 +6,19 @@ export const TREE_STYLES=[
  {name:'thornwood',lean:.08,crown:.38,limbs:8,depth:3,foliage:.28,bark:0x302e2b,leaf:[0x39412f,0x4b543a,0x5a6246]},
  {name:'withered-spire',lean:.09,crown:.25,limbs:6,depth:3,foliage:.64,bark:0x454038,leaf:[0x32443a,0x435443,0x56604a]}
 ];
+// Size tiers are visual silhouettes, not just harvest labels. Keep original placement data intact.
+export const TREE_SIZE_PROFILES=Object.freeze({
+ small:Object.freeze({height:1.95,variation:.18,radius:.105,radiusVariation:.025,crown:.78,limbs:-2,depth:2,roots:3,rootSpread:1.0,foliage:.8,leafScale:.78}),
+ medium:Object.freeze({height:3.15,variation:.22,radius:.205,radiusVariation:.035,crown:1,limbs:0,depth:3,roots:4,rootSpread:1.0,foliage:1,leafScale:1}),
+ large:Object.freeze({height:4.65,variation:.25,radius:.345,radiusVariation:.045,crown:1.13,limbs:1,depth:3,roots:6,rootSpread:1.12,foliage:1.13,leafScale:1.12})
+});
+export function treeDimensions(t){
+ const p=TREE_SIZE_PROFILES[t.sizeTier];
+ if(!p)return {height:t.sy/.78,radius:t.sx};
+ const u=(Math.sin(t.ry*3.71)+1)/2,v=(Math.cos(t.ry*2.33)+1)/2;
+ return {height:p.height+p.variation*u,radius:p.radius+p.radiusVariation*v};
+}
+
 const TAU=Math.PI*2;
 function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 const add=(a,b)=>a.map((v,i)=>v+b[i]);
@@ -18,8 +31,9 @@ const mix=(a,b,t)=>add(a,mul(sub(b,a),t));
 export function buildTreeVisuals(trees,seed){
  const wood=[],foliage=[],stats=[];
  for(let i=0;i<trees.length;i++){
-  const t=trees[i],style=TREE_STYLES[i%TREE_STYLES.length],r=rng((seed+Math.imul(i+1,8191))>>>0);
-  const h=t.sy/.78,base=[t.x,t.y-t.sy*.5,t.z],rad=t.sx,angle=t.ry,axis=[Math.cos(angle),0,Math.sin(angle)],side=[-axis[2],0,axis[0]];
+  const t=trees[i],baseStyle=TREE_STYLES[i%TREE_STYLES.length],r=rng((seed+Math.imul(i+1,8191))>>>0),profile=TREE_SIZE_PROFILES[t.sizeTier];
+  const style=profile?{...baseStyle,crown:baseStyle.crown*profile.crown,limbs:Math.max(4,baseStyle.limbs+profile.limbs),depth:profile.depth,foliage:Math.min(.94,baseStyle.foliage*profile.foliage)}:baseStyle;
+  const dimensions=treeDimensions(t),h=dimensions.height,base=[t.x,t.y-t.sy*.5,t.z],rad=dimensions.radius,angle=t.ry,axis=[Math.cos(angle),0,Math.sin(angle)],side=[-axis[2],0,axis[0]];
   const firstWood=wood.length,firstLeaf=foliage.length;
   t.variant=style.name;
   function segment(a,b,radius,tipRatio=.68){
@@ -28,6 +42,7 @@ export function buildTreeVisuals(trees,seed){
   }
   function spray(p,d,scale){
    if(r()>style.foliage)return;
+   scale*=profile?.leafScale??1;
    const f=unit(d),s=unit(cross(f,Math.abs(f[1])>.9?[1,0,0]:[0,1,0])),u=unit(cross(s,f));
    const twigEnd=add(p,mul(f,scale*.65));
    segment(p,twigEnd,.009,0.22);
@@ -65,8 +80,9 @@ export function buildTreeVisuals(trees,seed){
    const next=k===5?radius*.12:rad*Math.pow(1-(k+1)/6,.88)*1.10;
    segment(nodes[k],nodes[k+1],radius,Math.max(.12,next/radius));
   }
-  for(let k=0;k<4;k++){
-   const a=angle+k*TAU/4+(r()-.5)*.45,dir=[Math.cos(a),0,Math.sin(a)],end=add(base,mul(dir,rad*(1.8+r()*1.1)));
+  const rootCount=profile?.roots??4;
+  for(let k=0;k<rootCount;k++){
+   const a=angle+k*TAU/rootCount+(r()-.5)*.45,dir=[Math.cos(a),0,Math.sin(a)],end=add(base,mul(dir,rad*(1.8+r()*1.1)*(profile?.rootSpread??1)));
    end[1]+=.012;segment(add(base,[0,rad*.55,0]),end,rad*.48,.12);
   }
   for(let k=0;k<style.limbs;k++){
@@ -78,7 +94,7 @@ export function buildTreeVisuals(trees,seed){
   }
   // Sharp forked tips above the crown.
   limb(nodes[5],unit(add(sub(nodes[6],nodes[5]),mul(side,.14))),h*.18,rad*.17,1);
-  stats.push({name:style.name,wood:wood.length-firstWood,leaves:foliage.length-firstLeaf});
+  stats.push({name:style.name,sizeTier:t.sizeTier??null,height:h,radius:rad,wood:wood.length-firstWood,leaves:foliage.length-firstLeaf});
  }
  return {wood,foliage,stats};
 }
