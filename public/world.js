@@ -585,6 +585,26 @@ const caravan=addSceneryResource('ruined-cart','cart',landmarks.cart,3,cartRoot)
 
 for(let i=0;i<3;i++){const point=findScenery(-7+i*7,5+i);addSceneryResource('linen-'+i,'cloth',point,2,woodlandArt.bundle());}
 for(let i=0;i<3;i++){const point=findScenery(-8+i*7,-5-i*2),n=addSceneryResource('stag-'+i,'deer',point,2,woodlandArt.deer());if(n){n.origin={x:n.x,z:n.z};n.phase=wildlifeRand()*6.28;deerNodes.push(n);}}
+// Owner-supplied static deer asset: preserve the gameplay root and saved resource state.
+async function loadDeerAppearance(){
+ try{
+  const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js');
+  const gltf=await new GLTFLoader().loadAsync('./assets/dark_fantasy_deer.glb');
+  const oriented=new T.Group();oriented.add(gltf.scene);
+  // Source head faces +X; wildlife movement expects +Z.
+  oriented.rotation.y=-Math.PI/2;oriented.updateMatrixWorld(true);
+  const bounds=new T.Box3().setFromObject(oriented),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
+  if(!Number.isFinite(size.x+size.y+size.z)||Math.min(size.x,size.y,size.z)<=0)throw Error('Invalid deer bounds');
+  const scale=Math.min(1.56/size.y,1.70/size.z,.85/size.x),template=new T.Group();
+  oriented.scale.setScalar(scale);oriented.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);template.add(oriented);
+  template.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  for(const n of deerNodes){
+   // Keep root identity, position, heading and visibility even if the animal was depleted during loading.
+   const root=n.model;root.clear();root.userData.legs=[];root.add(template.clone(true));root.visible=n.ripe;
+  }
+ }catch(error){console.warn('Deer GLB failed; using procedural fallback',error);}
+}
+void loadDeerAppearance();
 const crowVisits=createCrowVisits(Math.random);
 for(let i=0;i<5;i++){const bird=woodlandArt.crow(i===4);scene.add(bird.root);bird.root.visible=false;bird.phase=i*.67;bird.index=i;crows.push(bird);}
 function nearPump(){return landmarks.pump&&Math.hypot(player.position.x-landmarks.pump.x,player.position.z-landmarks.pump.z)<1.4;}
