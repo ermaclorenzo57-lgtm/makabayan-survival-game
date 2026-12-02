@@ -51,6 +51,15 @@ Status: committed on main; browser acceptance pending.
 - Syntax and numeric placement tests passed: 8 bushes, 120 decorative fruit meshes, all on dry land, 2 per quadrant, existing tree count 18. Live browser rendering and FPS remain unverified.
 - Cloudflare settings unchanged.
 
+## v0.1.5 — Vegetation visual variants (2026-12-02)
+Status: committed on main; browser acceptance pending.
+
+- Four tree silhouettes: rounded, tall, asymmetric and layered. Varied muted green canopies and charcoal-brown bark, with restrained differences in branch placement, shape and height.
+- Four berry bush silhouettes: compact, spreading, upright and irregular. Varied green foliage, red-to-dark-burgundy fruit palettes and 96 additional small leaf-cluster instances.
+- Same 36 x 36 base, 18 trees and 8 berry bushes; original resource coordinates and seeded placement retained. No new blocking objects; tree collision radii are unchanged. No resource harvesting yet.
+- Numeric checks: tree variant counts 5/5/4/4, berry variants 2 each, 120 fruit instances retained, all tested transforms finite, syntax parsed successfully. Live rendering, lighting readability and FPS still pending.
+- Interpreted request for "kinda black" as dark charcoal bark and subdued foliage rather than pure black silhouettes. Cloudflare settings unchanged.
+
 ## Deploy
 Cloudflare Pages > import existing Git repository > makabayan-survival-game.
 Production branch main; framework None; build command exit 0; output directory public; root directory repository root; no environment variables.
