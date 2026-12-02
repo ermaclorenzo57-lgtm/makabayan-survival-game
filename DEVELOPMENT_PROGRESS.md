@@ -5,12 +5,12 @@
 - Project: Makabayan Survival, original Philippine-inspired semi-realistic dark fantasy survival RPG; isometric, zone-based gameplay inspired by Last Day on Earth and Frostborn, not a copy of their assets.
 - Repository: https://github.com/ermaclorenzo57-lgtm/makabayan-survival-game (production branch: main).
 - Official live game URL (provided by the owner): https://makabayan-survival-game.pages.dev/
-- Latest gameplay version: v0.1.7 — Twisted Dark Fantasy Trees. Gameplay source commit: 2e249bace162fce6071ee5ac43a4f4aa2bdd3300.
-- Source: public/index.html (HTML, HUD, touch controls, pinned Three.js import map); public/world.js (terrain, resources, rendering, movement, collision, minimap); public/tree-models.js (seeded procedural tree geometry data). Static Cloudflare Pages hosting; no backend or build dependencies yet.
-- Current design baseline: 36 x 36 one-unit tiles; 18 scattered trees (five branching variants, including four leafless deadwood trees; no spherical canopies), eight scattered berry bushes (four variants, provisional yield three each), small spawn clearing, pond, paths, rocks, shrubs, grasses, dark moss/soil, subtle fog and nonblocking ground litter. Player scale 0.64, radius 0.19, speed 4.3, default orthographic half-height 10.5. Do not revert to earlier map sizes or tree densities from the historical notes.
+- Latest gameplay version: v0.1.8 — Branching Bushes and Dark Zone Boundary. Gameplay source commit: e2e5f0674f158c00f33bd9fb8a85c3bf6d7230b9.
+- Source: public/index.html (HTML, HUD, touch controls, pinned Three.js import map); public/world.js (terrain, resources, rendering, movement, collision, minimap); public/tree-models.js (seeded procedural tree geometry data); public/bush-models.js (seeded branch, leaf and berry geometry data). Static Cloudflare Pages hosting; no backend or build dependencies yet.
+- Current design baseline: 36 x 36 one-unit tiles; 18 scattered trees (five branching variants, including four leafless deadwood trees; no spherical canopies), eight scattered berry bushes (four individual-leaf variants, provisional yield three each), 32 ordinary shrubs (three individual-leaf variants), small spawn clearing, pond, paths, rocks, grasses, dark moss/soil, nonblocking ground litter, animated dark exterior fog and marked exit boundary. Player scale 0.64, radius 0.19, speed 4.3, default orthographic half-height 10.5. Do not revert to earlier map sizes or tree densities from the historical notes.
 - Prioritize open buildable-looking space, natural variation, tile-relative proportions, resource readability and mobile browser performance.
 - Completed features are prototype-level. Harvesting, inventory, crafting, building, animated character, multiplayer, persistence and zone travel are not implemented.
-- Validation: code syntax, deterministic tree generation and exact resource-coordinate preservation checks passed. The owner's deployment URL is recorded, but live WebGL rendering, device FPS and actual deployed commit have not been independently verified.
+- Validation: code syntax, deterministic tree/bush generation and exact resource-coordinate preservation checks passed. Fog shader compilation and visual appearance require browser testing. The owner's deployment URL is recorded, but live WebGL rendering, device FPS and actual deployed commit have not been independently verified.
 
 ## Mandatory handoff workflow for future development sessions
 
@@ -104,6 +104,16 @@ Status: committed on main; live browser acceptance pending.
 - Tests: both JS modules parsed; 18 trees, 5,654 wood segments, 9,603 leaves, four completely bare trees, all generated transforms finite. Exact coordinates of trees, rocks, shrubs, berry bushes and collision centers preserved from v0.1.6. Existing 36 x 36 map, eight berry bushes and player scale unchanged.
 - Limitations: procedural low-poly models, no live WebGL screenshots or mobile FPS measurements; increased geometry and shadow cost may need tuning. No changes to harvesting or collision behavior. Next: review deployed silhouettes, leaf readability and mobile performance, then resource gathering.
 - Cloudflare configuration unchanged. Changed files: public/tree-models.js, public/world.js, DEVELOPMENT_PROGRESS.md.
+
+## v0.1.8 — Branching Bushes and Dark Zone Boundary (2026-12-02)
+Status: committed on main; live browser acceptance pending.
+
+- Replaced spherical ordinary shrub and berry foliage with branching woody stems and individual pointed leaves. Three ordinary shrub styles (thorn scrub, broadleaf, wiry bramble) and four berry bush styles (compact, spreading, upright, irregular). Only the berries retain rounded geometry.
+- Verified 32 ordinary shrubs, 8 berry bushes, 1,215 woody segments, 4,161 individual bush leaves and 120 visible fruits. All geometry descriptors finite, syntax parsed, exact tree/rock/shrub/berry coordinates preserved. An initial random-stream mismatch was corrected before integration.
+- Added four animated dark fog rings outside the 36 x 36 zone, darker decorative exterior ground, dashed terrain-following boundary markers and an approach warning within 1.3 units of the map edge. Square minimap now displays the entire marked perimeter.
+- Actual movement boundary remains unchanged; travel to a world map is not implemented. No change to resource harvesting, player scale or current 18 trees.
+- Limitations: live WebGL shader compilation, fog appearance, bush readability and mobile FPS not verified. Next: visually review the deployed build and implement resource gathering or zone travel when requested.
+- Changed files: public/bush-models.js, public/world.js, public/index.html, DEVELOPMENT_PROGRESS.md. Cloudflare settings unchanged.
 
 ## Deploy
 Cloudflare Pages > import existing Git repository > makabayan-survival-game.
