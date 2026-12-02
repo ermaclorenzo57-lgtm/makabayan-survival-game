@@ -5,6 +5,7 @@ import {inventory} from './inventory.js';
 import {nearestResource,harvestResource,resourceRule,findGatherPath,assignSizeTiers} from './gathering.js';
 import {holdItem} from './inventory.js';
 import {ITEM_NAMES} from './item-icons.js';
+import {worldTime,lightingAt} from './day-night.js';
 const SIZE=36, HALF=SIZE/2, STEP=.5, WATER=-0.75, SEED=9327;
 const BUILD_TILE=1, SPAWN_CLEAR=2.5, SPAWN_X=0, SPAWN_Z=0;
 const PLAYER_SCALE=.64, PLAYER_RADIUS=.19, PLAYER_SPEED=4.3, TREE_LIMIT=18; // 36 x 36 one-unit tiles; construction is not implemented yet.
@@ -30,7 +31,7 @@ function height(x,z){
 }
 const scene=new T.Scene();scene.background=new T.Color(0x586563);scene.fog=new T.FogExp2(0x586563,.016);
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;document.body.prepend(renderer.domElement);
-scene.add(new T.HemisphereLight(0xb2c4d1,0x51463b,1.65));
+const hemisphere=new T.HemisphereLight(0xb2c4d1,0x51463b,1.65);scene.add(hemisphere);
 const sun=new T.DirectionalLight(0xe5d9c1,1.9);sun.position.set(-34,55,-22);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=1;sun.shadow.camera.far=120;sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;scene.add(sun,sun.target);
 // Damp soil, moss, dead grass and weathered paths blended in world space.
 function colorAt(x,z,y){
@@ -92,10 +93,10 @@ const fogUniforms=[];
 // Textured, drifting smoke banks instead of stacking nearly opaque black sheets.
 // Deliberately use visible slate-gray highlights with dark recesses.
 for(let layer=0;layer<3;layer++){
- const uniforms={uTime:{value:0},uHalf:{value:HALF},uLayer:{value:layer}};
+ const uniforms={uTime:{value:0},uHalf:{value:HALF},uLayer:{value:layer},uMistLight:{value:1}};
  const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false,
  vertexShader:`varying vec2 vWorld;void main(){vec4 p=modelMatrix*vec4(position,1.0);vWorld=p.xz;gl_Position=projectionMatrix*viewMatrix*p;}`,
- fragmentShader:`varying vec2 vWorld;uniform float uTime,uHalf,uLayer;
+ fragmentShader:`varying vec2 vWorld;uniform float uTime,uHalf,uLayer,uMistLight;
  float hash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1,1)),f.x),f.y);}
  float cloud(vec2 p){return .52*n2(p)+.27*n2(p*2.07+9.1)+.14*n2(p*4.16-6.4)+.07*n2(p*8.2+17.0);}
@@ -110,7 +111,7 @@ for(let layer=0;layer<3;layer++){
   vec3 dark=vec3(.050,.064,.071),light=vec3(.27,.32,.34);
   vec3 tint=mix(dark,light,detail);
   float farMask=smoothstep(4.0,16.0,edge);
-  tint*=mix(1.0,.72,farMask);
+  tint*=mix(1.0,.72,farMask)*uMistLight;
   float alpha=edgeMask*(uLayer<.5?(.70+.24*detail):(.12+.28*detail));
   gl_FragColor=vec4(tint,alpha);
  }`});
@@ -461,13 +462,29 @@ addEventListener('blur',()=>setAuto(false));
 updateGather();
 const info=document.getElementById('info'),clock=new T.Clock(),focus=player.position.clone(),dir=new T.Vector3(),desired=new T.Vector3();
 camera.position.copy(focus).add(offset);camera.lookAt(focus);let lastHUD=0;
+const timeHUD=document.getElementById('world-time'),timeText=document.getElementById('world-clock'),timePhase=document.getElementById('world-phase');
+const colorA=new T.Color(),colorB=new T.Color();
+function updateLighting(time){
+ const s=lightingAt(time.hour),blend=(color,k)=>color.copy(colorA.setHex(s.a[k])).lerp(colorB.setHex(s.b[k]),s.mix);
+ blend(scene.background,'sky');scene.fog.color.copy(scene.background);scene.fog.density=s.fog;
+ blend(hemisphere.color,'ambient');blend(hemisphere.groundColor,'ground');hemisphere.intensity=s.hemi;
+ blend(sun.color,'key');sun.intensity=s.direct;
+ sun.target.position.set(focus.x,0,focus.z);sun.position.set(focus.x+s.x,s.y,focus.z+s.z);
+ for(const u of fogUniforms){u.uTime.value=clock.elapsedTime;u.uMistLight.value=s.mist;}
+}
+function updateTimeHUD(time){
+ const label='Day '+time.day+' • '+time.phase;
+ if(timeText.textContent!==time.clock)timeText.textContent=time.clock;
+ if(timePhase.textContent!==label)timePhase.textContent=label;
+ timeHUD.dataset.phase=time.phase.toLowerCase();
+}
+updateTimeHUD(worldTime(0));updateLighting(worldTime(0));
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);const right=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
  dir.set(right-forward,0,-right-forward);if(dir.lengthSq()){dir.normalize();const dx=dir.x*PLAYER_SPEED*dt,dz=dir.z*PLAYER_SPEED*dt;const p=player.position;if(openAt(p.x+dx,p.z))p.x+=dx;if(openAt(p.x,p.z+dz))p.z+=dz;p.y=height(p.x,p.z);const angle=Math.atan2(dir.x,dir.z);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*15)}
  autoStep(dt);
  focus.lerp(player.position,1-Math.exp(-dt*8));desired.copy(focus).add(offset);camera.position.copy(desired);camera.lookAt(focus);
- sun.target.position.set(focus.x,0,focus.z);sun.position.set(focus.x-34,55,focus.z-22);
- for(const u of fogUniforms)u.uTime.value=clock.elapsedTime;
+ const time=worldTime(clock.elapsedTime);updateLighting(time);
  renderer.render(scene,camera);
- if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;const p=player.position;updateGather();if(!gatherToast.hidden&&performance.now()>toastUntil)gatherToast.hidden=true;ctx.drawImage(base,0,0);ctx.fillStyle='#30452d';for(const t of trunks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),({small:1.15,medium:1.65,large:2.25}[t.sizeTier]||1.4),0,Math.PI*2);ctx.fill()}ctx.fillStyle='#a6a59a';for(const t of rocks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.2,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#d0c9af';for(const t of looseStones){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-.7,mapCoord(t.z)-.7,1.4,1.4)}ctx.fillStyle='#ab8c60';for(const t of looseLogs){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-1.2,mapCoord(t.z)-.6,2.4,1.2)}ctx.fillStyle='#cf6561';for(const t of berryBushes){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);ctx.fill()}ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=zoneDistance(p.x,p.z)<EXIT_BAND?'Zone boundary — world travel not unlocked':clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • 36 × 36 • '+Math.round(p.x)+', '+Math.round(p.z)}
+ if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;updateTimeHUD(time);const p=player.position;updateGather();if(!gatherToast.hidden&&performance.now()>toastUntil)gatherToast.hidden=true;ctx.drawImage(base,0,0);ctx.fillStyle='#30452d';for(const t of trunks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),({small:1.15,medium:1.65,large:2.25}[t.sizeTier]||1.4),0,Math.PI*2);ctx.fill()}ctx.fillStyle='#a6a59a';for(const t of rocks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.2,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#d0c9af';for(const t of looseStones){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-.7,mapCoord(t.z)-.7,1.4,1.4)}ctx.fillStyle='#ab8c60';for(const t of looseLogs){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-1.2,mapCoord(t.z)-.6,2.4,1.2)}ctx.fillStyle='#cf6561';for(const t of berryBushes){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);ctx.fill()}ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=zoneDistance(p.x,p.z)<EXIT_BAND?'Zone boundary — world travel not unlocked':clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • 36 × 36 • '+Math.round(p.x)+', '+Math.round(p.z)}
 }
 frame();
