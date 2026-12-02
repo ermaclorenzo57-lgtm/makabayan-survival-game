@@ -28,6 +28,7 @@ export function createInventory(capacity=16){
  function findTool(id,preferred=-1){return toolMax(id)?(validIndex(preferred)&&slots[preferred]?.id===id?preferred:slots.findIndex(i=>i?.id===id&&i.durability>0)):-1;}
  function planCraft(id){
   const recipe=RECIPES.find(r=>r.id===id);if(!recipe)return {status:'invalid'};
+  if(recipe.developerOnly&&!devSettings.freeCraft)return {status:'locked'};
   const next=snapshot();
   for(const [material,required] of Object.entries(devSettings.freeCraft?{}:recipe.ingredients)){
    let left=required;for(let i=0;i<capacity&&left;i++){const s=next[i];if(s?.id!==material)continue;const n=Math.min(left,s.count);s.count-=n;left-=n;if(!s.count)next[i]=null;}
@@ -45,7 +46,7 @@ export function createInventory(capacity=16){
   commit(next,map);return true;
  }
  function sort(){
-  const order=['axe','pickaxe','hoe','watering_can','chest','woodbench','wood','plank','rock','berries'],rank=id=>{const i=order.indexOf(id);return i<0?order.length:i;};
+  const order=['axe','pickaxe','hoe','watering_can','chest','chest2','woodbench','wood','plank','rock','berries'],rank=id=>{const i=order.indexOf(id);return i<0?order.length:i;};
   const sorted=snapshot().map((item,index)=>({item,index})).filter(e=>e.item).sort((a,b)=>rank(a.item.id)-rank(b.item.id)||a.item.name.localeCompare(b.item.name)||a.index-b.index);
   const next=Array(capacity).fill(null),map=Array(capacity).fill(-1);let cursor=0;
   for(const {item,index} of sorted){let dest=-1;if(stackable(item)&&cursor&&next[cursor-1]?.id===item.id&&next[cursor-1].count<20){const n=Math.min(item.count,20-next[cursor-1].count);next[cursor-1].count+=n;item.count-=n;dest=cursor-1;}if(item.count){dest=cursor;next[cursor++]=item;}map[index]=dest;}

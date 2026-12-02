@@ -5,13 +5,14 @@ export const ITEM_ICONS=Object.freeze({
   "hoe": "./assets/items/hoe.svg",
   "watering_can": "./assets/items/watering_can.svg",
   "chest": "./assets/items/chest.svg",
+  "chest2": "./assets/items/chest2.svg",
   "woodbench": "./assets/items/woodbench.svg",
   "plank": "./assets/items/plank.svg",
   "wood": "./assets/items/wood.svg",
   "rock": "./assets/items/rock.svg",
   "berries": "./assets/items/berries.svg"
 });
-export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Wooden Chest',woodbench:'Woodworking Bench',plank:'Wooden Plank',wood:'Wood',rock:'Rock',berries:'Berries'});
+export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',wood:'Wood',rock:'Rock',berries:'Berries'});
 // Original in-world lore; descriptive flavor is separate from implemented mechanics.
 export const ITEM_LORE=Object.freeze({
   "axe": {
@@ -26,7 +27,8 @@ export const ITEM_LORE=Object.freeze({
   },
   "hoe": {"category":"Farming tool","description":"A humble stone blade carried by those who still believe the earth can give life beneath the mist.","use":"Equip and till clear land. Each new tile costs one durability."},
   "watering_can": {"category":"Farming tool","description":"A weathered vessel sealed with dark resin, carrying a little of the pond's quiet life into the barren earth.","use":"Equip near the pond to refill six charges. Water tilled soil one tile at a time."},
-  "chest": {"category":"Furniture","description":"A weathered timber coffer with dark iron bands. Even the forgotten households kept a small place for the things they could not bear to lose.","use":"Place on a wooden floor in Build Mode. Stores twelve stacks or individual items."},
+  "chest": {"category":"Furniture","description":"A weathered timber coffer with dark iron bands. Even the forgotten households kept a small place for the things they could not bear to lose.","use":"Place on a floor in Build Mode. Stores twelve stacks. Recipe locked until required materials are implemented; Free Crafting can test it."},
+  "chest2": {"category":"Furniture","description":"A gilded coffer whose reinforced bands recall the wealthy halls of a vanished age.","use":"Place on a floor in Build Mode. Stores twenty-four stacks. Recipe locked until required materials are implemented; Free Crafting can test it."},
   "woodbench": {"category":"Workstation","description":"A scarred timber table from the age of forgotten carpenters. Patient hands once shaped shelter here while the mist crept between the trees.","use":"Place on a floor in Build Mode. Processes one Wood into one Wooden Plank every ten seconds."},
   "plank": {"category":"Refined material","description":"A carefully squared board, pale beneath its weathered grain. The forest's rough timber becomes the promise of a sturdier home.","use":"Produced at the Woodworking Bench. Store for future advanced recipes and building upgrades."},
   "wood": {
