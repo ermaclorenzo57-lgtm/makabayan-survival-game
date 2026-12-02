@@ -7,7 +7,10 @@ export const RECIPES=Object.freeze([
  Object.freeze({id:'watering_can',ingredients:Object.freeze({wood:4,rock:2})}),
  Object.freeze({id:'chest',developerOnly:true,ingredients:Object.freeze({})}),
  Object.freeze({id:'chest2',developerOnly:true,ingredients:Object.freeze({})}),
- Object.freeze({id:'woodbench',ingredients:Object.freeze({wood:8,rock:4})})
+ Object.freeze({id:'woodbench',ingredients:Object.freeze({wood:8,rock:4})}),
+ Object.freeze({id:'water_pouch',ingredients:Object.freeze({ragged_fabric:2})}),
+ Object.freeze({id:'campfire',ingredients:Object.freeze({wood:4,rock:3})}),
+ Object.freeze({id:'tanning_table',ingredients:Object.freeze({wood:6,plank:2,ragged_fabric:1})})
 ]);
 export function toolMax(id){return Object.hasOwn(TOOL_DURABILITY,id)?TOOL_DURABILITY[id]:0;}
 
@@ -16,6 +19,6 @@ export const WATER_CAPACITY=6;
 export const CHEST_CAPACITY=12,CHEST2_CAPACITY=24;
 export function chestCapacity(level){return level===2?CHEST2_CAPACITY:CHEST_CAPACITY;}
 
-export const CRAFT_SECONDS=Object.freeze({axe:3,pickaxe:4,hoe:4,watering_can:6,chest:8,chest2:12,woodbench:10});
+export const CRAFT_SECONDS=Object.freeze({axe:3,pickaxe:4,hoe:4,watering_can:6,chest:8,chest2:12,woodbench:10,water_pouch:5,campfire:6,tanning_table:10});
 
 export const WOODBENCH_CAPACITY=20,PLANK_SECONDS=10;

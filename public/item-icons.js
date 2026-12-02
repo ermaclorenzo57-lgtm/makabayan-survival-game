@@ -8,11 +8,20 @@ export const ITEM_ICONS=Object.freeze({
   "chest2": "./assets/items/chest2.svg",
   "woodbench": "./assets/items/woodbench.svg",
   "plank": "./assets/items/plank.svg",
+  "water_pouch": "./assets/items/water_pouch.svg",
+  "ragged_fabric": "./assets/items/ragged_fabric.svg",
+  "raw_meat": "./assets/items/raw_meat.svg",
+  "cooked_meat": "./assets/items/cooked_meat.svg",
+  "coal": "./assets/items/coal.svg",
+  "campfire": "./assets/items/campfire.svg",
+  "animal_hide": "./assets/items/animal_hide.svg",
+  "tanning_table": "./assets/items/tanning_table.svg",
+  "leather_strips": "./assets/items/leather_strips.svg",
   "wood": "./assets/items/wood.svg",
   "rock": "./assets/items/rock.svg",
   "berries": "./assets/items/berries.svg"
 });
-export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',wood:'Wood',rock:'Rock',berries:'Berries'});
+export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",wood:'Wood',rock:'Rock',berries:'Berries'});
 // Original in-world lore; descriptive flavor is separate from implemented mechanics.
 export const ITEM_LORE=Object.freeze({
   "axe": {
@@ -31,6 +40,15 @@ export const ITEM_LORE=Object.freeze({
   "chest2": {"category":"Furniture","description":"A gilded coffer whose reinforced bands recall the wealthy halls of a vanished age.","use":"Place on a floor in Build Mode. Stores twenty-four stacks. Recipe locked until required materials are implemented; Free Crafting can test it."},
   "woodbench": {"category":"Workstation","description":"A scarred timber table from the age of forgotten carpenters. Patient hands once shaped shelter here while the mist crept between the trees.","use":"Place on a floor in Build Mode. Processes one Wood into one Wooden Plank every ten seconds."},
   "plank": {"category":"Refined material","description":"A carefully squared board, pale beneath its weathered grain. The forest's rough timber becomes the promise of a sturdier home.","use":"Produced at the Woodworking Bench. Store for future advanced recipes and building upgrades."},
+  "water_pouch": {"category":"Container","description":"A weathered pouch carried by wanderers through the mist.","use":"Crafted empty. The broken pump cannot refill it yet."},
+  "ragged_fabric": {"category":"Material","description":"Frayed canvas left by a vanished caravan.","use":"Salvage from abandoned cloth bundles and the caravan cart."},
+  "raw_meat": {"category":"Food ingredient","description":"A precious provision from the woodland deer.","use":"Cook at an Ember Hearth. Eating is not yet implemented."},
+  "cooked_meat": {"category":"Prepared food","description":"A simple meal from the hearth of a forgotten home.","use":"Prepared at an Ember Hearth; eating is not yet implemented."},
+  "coal": {"category":"Fuel material","description":"Brittle charcoal left by the embers of old timber.","use":"Produced at an Ember Hearth for future fuel recipes."},
+  "campfire": {"category":"Workstation","description":"Weathered stones shelter a small bed of embers.","use":"Place on a floor. Cook venison or make charcoal."},
+  "animal_hide": {"category":"Material","description":"A rough hide from the woodland deer.","use":"Process at the Tanner's Workbench."},
+  "tanning_table": {"category":"Workstation","description":"A weathered timber frame once used by the village leatherworkers.","use":"Place on a floor. Processes Rough Hide into Leather Strips."},
+  "leather_strips": {"category":"Refined material","description":"Narrow strips of dark leather, saved for the tools and garments of a new settlement.","use":"Produced at the Tanner's Workbench; reserved for future recipes."},
   "wood": {
     "category": "Resource",
     "description": "Weathered timber from a forest that has outlived its settlements. Even when the mist swallows the road, its grain remembers the warmth of a home.",

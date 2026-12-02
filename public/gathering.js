@@ -18,7 +18,7 @@ export function gatherBerry(nodes,position,inventory,radius=1.45){
   return {status:'picked',node,count};
 }
 
-export const RESOURCE_RULES={"tree":{"label":"Chop","id":"wood","name":"Wood","tool":"axe","hits":3},"loose_rock":{"label":"Pick up Rock","id":"rock","name":"Rock","tool":null,"hits":1},"berry_bush":{"label":"Gather","id":"berries","name":"Berries","tool":null,"hits":1},"boulder":{"label":"Mine","id":"rock","name":"Rock","tool":"pickaxe","hits":3},"loose_log":{"label":"Pick up Log","id":"wood","name":"Wood","tool":null,"hits":1}};
+export const RESOURCE_RULES={"tree":{"label":"Chop","id":"wood","name":"Wood","tool":"axe","hits":3},"loose_rock":{"label":"Pick up Rock","id":"rock","name":"Rock","tool":null,"hits":1},"berry_bush":{"label":"Gather","id":"berries","name":"Berries","tool":null,"hits":1},"boulder":{"label":"Mine","id":"rock","name":"Rock","tool":"pickaxe","hits":3},"loose_log":{"label":"Pick up Log","id":"wood","name":"Wood","tool":null,"hits":1},"cloth":{"label":"Salvage linen","id":"ragged_fabric","name":"Tattered Linen","tool":null,"hits":1},"cart":{"label":"Salvage caravan","id":"ragged_fabric","name":"Tattered Linen","tool":null,"hits":1},"deer":{"label":"Hunt woodland stag","id":"raw_meat","name":"Raw Venison","tool":null,"hits":1}};
 export function nearestResource(nodes,position,radius=1.45){
  let nearest=null,best=radius*radius;
  for(const n of nodes){if(!n.ripe||n.quantity<1||!RESOURCE_RULES[n.type])continue;const d=(n.x-position.x)**2+(n.z-position.z)**2;if(d<=best){best=d;nearest=n;}}
@@ -31,7 +31,7 @@ export function harvestResource(nodes,position,inventory,radius=1.45,preferredSl
  const reward=finished?{id:rule.id,name:rule.name,count}:null;
  let tool=null;
  if(rule.tool){tool=inventory.useTool(rule.tool,reward,preferredSlot);if(tool.status!=='used')return {status:tool.status,node,rule};}
- else if(reward&&!inventory.addItem(reward,20))return {status:'full',node,rule};
+ else if(reward&&!(node.type==='deer'?inventory.addItems([reward,{id:'animal_hide',name:'Rough Hide',count:1}]):inventory.addItem(reward,20)))return {status:'full',node,rule};
  node.hits=hits;
  if(!finished)return {status:'working',node,rule,hits,tool};
  node.ripe=false;node.quantity=0;

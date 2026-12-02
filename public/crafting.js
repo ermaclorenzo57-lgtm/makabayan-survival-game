@@ -10,7 +10,7 @@ function mountCrafting(){
   const card=document.createElement('article');card.className='recipe-card';
   const icon=document.createElement('div');icon.className='recipe-icon';renderItemIcon(icon,recipe.id);
   const heading=document.createElement('h3');heading.textContent=ITEM_NAMES[recipe.id];
-  const durability=document.createElement('p');durability.className='recipe-meta';durability.textContent=recipe.id==='woodbench'?'Processes Wood into Planks • place on floor':recipe.id==='chest2'?'Storage: '+CHEST2_CAPACITY+' slots • developer test':recipe.id==='chest'?'Storage: '+CHEST_CAPACITY+' slots • place in Build Mode':recipe.id==='watering_can'?'Capacity: '+WATER_CAPACITY+' tiles • craft empty':'Durability: '+toolMax(recipe.id)+' / '+toolMax(recipe.id);
+  const durability=document.createElement('p');durability.className='recipe-meta';durability.textContent=recipe.id==='water_pouch'?'Empty container • pump repair pending':recipe.id==='campfire'?'Cook venison or make charcoal':recipe.id==='tanning_table'?'Refine hide into leather strips':recipe.id==='woodbench'?'Processes Wood into Planks • place on floor':recipe.id==='chest2'?'Storage: '+CHEST2_CAPACITY+' slots • developer test':recipe.id==='chest'?'Storage: '+CHEST_CAPACITY+' slots • place in Build Mode':recipe.id==='watering_can'?'Capacity: '+WATER_CAPACITY+' tiles • craft empty':'Durability: '+toolMax(recipe.id)+' / '+toolMax(recipe.id);
   const lore=document.createElement('p');lore.className='recipe-lore';lore.textContent=getItemLore(recipe.id).description;
   const ingredients=document.createElement('div');ingredients.className='recipe-ingredients';
   const requirements=Object.entries(recipe.ingredients).map(([id,count])=>{
@@ -30,7 +30,7 @@ function mountCrafting(){
  function updateProgress(){const job=craftQueue.snapshot();progress.hidden=!job;hud.hidden=!job;if(!job)return;const remaining=Math.max(0,job.finishAt-Date.now()),duration=job.finishAt-job.startedAt;bar.value=Math.max(0,Math.min(1,1-remaining/duration));label.textContent=ITEM_NAMES[job.id]+' • '+(remaining?Math.ceil(remaining/1000)+'s remaining':'Finished — free backpack space');hud.textContent='Crafting: '+label.textContent;}
  inventory.subscribe(refresh);document.addEventListener('dev-settings-change',()=>refresh());craftQueue.subscribe(()=>{refresh();updateProgress();});
  document.addEventListener('craft-tick',e=>{if(e.detail&&e.detail!=='full'){status.textContent=ITEM_NAMES[e.detail]+' crafted.';refresh();}updateProgress();});
- function open(){if(panel.open||document.getElementById('bag-panel')?.open||(document.getElementById('chest-panel')?.open||document.getElementById('bench-panel')?.open))return;status.textContent='';panel.showModal();toggle.setAttribute('aria-expanded','true');document.dispatchEvent(new Event('crafting-open'));}
+ function open(){if(panel.open||document.getElementById('bag-panel')?.open||(document.getElementById('chest-panel')?.open||(document.getElementById('bench-panel')?.open||document.getElementById('station-panel')?.open)))return;status.textContent='';panel.showModal();toggle.setAttribute('aria-expanded','true');document.dispatchEvent(new Event('crafting-open'));}
  function shut(){if(panel.open)panel.close();}
  toggle.addEventListener('click',open);close.addEventListener('click',shut);
  panel.addEventListener('close',()=>{toggle.setAttribute('aria-expanded','false');toggle.focus();});
