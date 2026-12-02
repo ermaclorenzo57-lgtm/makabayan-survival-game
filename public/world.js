@@ -15,6 +15,7 @@ function height(x,z){
  let h=(fbm(x*.035,z*.035)-.43)*6.8+(noise(x*.011+1,z*.012)-.5)*4;
  h=mix(.12,h,smooth(12,23,clearing(x,z)));
  h=mix(h,-.02,(1-smooth(1.1,4.2,road(x,z)))*.48);
+ h=Math.max(-.35,h); // Keep dry land above the pond waterline.
  h=mix(-2.1,h,smooth(.74,1.36,lake(x,z)));
  const border=smooth(65,80,Math.max(Math.abs(x),Math.abs(z)));
  return h+border*1.8;
