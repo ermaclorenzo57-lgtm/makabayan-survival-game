@@ -6,6 +6,10 @@ import {craftQueue} from './craft-queue.js';
 function mountCrafting(){
  const panel=document.getElementById('craft-panel'),toggle=document.getElementById('craft-toggle'),close=document.getElementById('craft-close'),list=document.getElementById('craft-recipes'),status=document.getElementById('craft-status');
  if(!panel||!toggle||!close||!list||!status)return;
+ const details=document.getElementById('craft-detail'),filters=document.getElementById('craft-filters');
+ let selected=RECIPES[0].id,filter='all';
+ const category=id=>['axe','pickaxe','hoe','watering_can'].includes(id)?'tools':['chest','chest2','woodbench','campfire','tanning_table'].includes(id)?'furniture':'supplies';
+ const filterButtons=Object.entries({all:'All',tools:'Tools',supplies:'Supplies',furniture:'Furniture'}).map(([key,label])=>{const el=document.createElement('button');el.type='button';el.textContent=label;el.addEventListener('click',()=>{filter=key;if(filter!=='all'&&category(selected)!==filter)selected=RECIPES.find(r=>category(r.id)===filter).id;refresh();});filters.append(el);return {key,el};});
  const rows=RECIPES.map(recipe=>{
   const card=document.createElement('article');card.className='recipe-card';
   const icon=document.createElement('div');icon.className='recipe-icon';renderItemIcon(icon,recipe.id);
@@ -18,12 +22,18 @@ function mountCrafting(){
   });
   const button=document.createElement('button');button.type='button';button.className='craft-action';button.textContent='Craft';
   button.addEventListener('click',()=>{const result=craftQueue.start(recipe.id);status.textContent=result==='crafted'?ITEM_NAMES[recipe.id]+' crafted.':result==='started'?'Crafting '+ITEM_NAMES[recipe.id]+'…':result==='full'?'Not enough backpack space.':result==='busy'?'Finish current craft first.':result==='locked'?'Recipe locked until materials exist.':'Not enough materials.';refresh();});
-  const timing=document.createElement('p');timing.className='recipe-meta';timing.textContent=recipe.developerOnly?'Materials not available yet • Test only':CRAFT_SECONDS[recipe.id]+'s craft time';card.append(icon,heading,durability,lore,ingredients,timing,button);list.append(card);return {recipe,requirements,button};
+  const timing=document.createElement('p');timing.className='recipe-meta';timing.textContent=recipe.developerOnly?'Materials not available yet • Test only':CRAFT_SECONDS[recipe.id]+'s craft time';card.append(icon,heading,durability,lore,ingredients,timing,button);details.append(card);
+  const tile=document.createElement('button');tile.type='button';tile.className='recipe-tile';tile.title=ITEM_NAMES[recipe.id];
+  const art=document.createElement('span');art.className='recipe-tile-icon';renderItemIcon(art,recipe.id);
+  const name=document.createElement('span');name.className='recipe-tile-name';name.textContent=ITEM_NAMES[recipe.id];const state=document.createElement('span');state.className='recipe-tile-state';tile.append(art,name,state);list.append(tile);
+  tile.addEventListener('click',()=>{selected=recipe.id;status.textContent='';refresh();});return {recipe,requirements,button,card,tile,state};
  });
  function refresh(slots=inventory.snapshot()){
-  for(const {recipe,requirements,button} of rows){
+  for(const {key,el} of filterButtons)el.setAttribute('aria-pressed',String(filter===key));
+  for(const {recipe,requirements,button,card,tile,state:tileState} of rows){
+   card.hidden=recipe.id!==selected;tile.hidden=filter!=='all'&&category(recipe.id)!==filter;tile.setAttribute('aria-pressed',String(recipe.id===selected));
    for(const {id,count,entry,label} of requirements){const n=slots.reduce((sum,s)=>sum+(s?.id===id?s.count:0),0);label.textContent=ITEM_NAMES[id]+' '+n+'/'+count;entry.dataset.ready=String(devSettings.freeCraft||n>=count);}
-   const state=craftQueue.status(recipe.id);button.disabled=state!=='crafted';button.textContent=state==='busy'?'Crafting in progress':state==='full'?'Backpack full':state==='locked'?'Locked — materials unavailable':state==='missing_materials'?'Missing materials':devSettings.freeCraft?'Craft free • instant':'Craft • '+CRAFT_SECONDS[recipe.id]+'s';
+   const state=craftQueue.status(recipe.id);tile.dataset.state=state;tileState.textContent=recipe.developerOnly&&!devSettings.freeCraft?'Locked':state==='crafted'?'Ready':state==='busy'?'Busy':state==='full'?'Full':'Materials';tile.setAttribute('aria-label',ITEM_NAMES[recipe.id]+' — '+tileState.textContent);button.disabled=state!=='crafted';button.textContent=state==='busy'?'Crafting in progress':state==='full'?'Backpack full':state==='locked'?'Locked — materials unavailable':state==='missing_materials'?'Missing materials':devSettings.freeCraft?'Craft free • instant':'Craft • '+CRAFT_SECONDS[recipe.id]+'s';
   }
  }
  const progress=document.getElementById('craft-job'),bar=document.getElementById('craft-job-progress'),label=document.getElementById('craft-job-label'),hud=document.getElementById('craft-hud');

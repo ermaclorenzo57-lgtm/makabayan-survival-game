@@ -20,3 +20,7 @@ export function validateSave(s){
 }
 export function loadSave(storage){try{const raw=storage.getItem(SAVE_KEY);if(raw===null)return {status:'new',data:null};let data;try{data=JSON.parse(raw);}catch{return {status:'invalid',data:null};}return validateSave(data)?{status:'loaded',data}:{status:'invalid',data:null};}catch{return {status:'unavailable',data:null};}}
 export function writeSave(storage,state){try{const data={...state,version:SAVE_VERSION,seed:9327};if(!validateSave(data))return false;storage.setItem(SAVE_KEY,JSON.stringify(data));return true;}catch{return false;}}
+
+export const BACKUP_KEY=SAVE_KEY+':pre-reset';
+export function resetLocalWorld(storage){try{const raw=storage.getItem(SAVE_KEY);if(raw!==null){storage.setItem(BACKUP_KEY,raw);if(storage.getItem(BACKUP_KEY)!==raw)return false;}storage.removeItem(SAVE_KEY);return storage.getItem(SAVE_KEY)===null;}catch{return false;}}
+export function restoreLocalWorld(storage){try{const raw=storage.getItem(BACKUP_KEY);if(!raw||!validateSave(JSON.parse(raw)))return false;storage.setItem(SAVE_KEY,raw);return storage.getItem(SAVE_KEY)===raw;}catch{return false;}}
