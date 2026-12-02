@@ -1,7 +1,5 @@
 # Game assets
 
-Upload the edited `character_medieval_arms_down.glb` to this directory with the exact filename. The game loads it from `./assets/character_medieval_arms_down.glb`.
+`character_medieval_arms_down.glb` is committed and loaded from `./assets/character_medieval_arms_down.glb`. The supplied static textured model has no skin or animations. Both arms were lowered by mesh editing; original materials retained. The loader fits it to the existing player scale and falls back to the placeholder if loading fails.
 
-The supplied character is a static textured GLB without skin or animations. The edited copy has its arms lowered and keeps its original materials. The player loader fits the original character to the existing scale; the placeholder remains until the asset loads successfully.
-
-Binary asset upload is pending. Use only assets you have rights to distribute in this public repository.
+Asset size: 2,572,872 bytes. Git blob SHA: `39da1a8bd6155bb913ee08f49195e6e574e74e0b`. Verified transfer through Google Drive; see DEVELOPMENT_PROGRESS.md for the reusable binary transfer workflow. Live rendering pending.
