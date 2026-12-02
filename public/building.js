@@ -20,3 +20,9 @@ export function createBuilding(){
  nearDoor(p,r=1.25){let best=null,d=r;for(const e of edges.values()){if(e.type!=='door'||e.ruined)continue;const n=edgeDistance(p.x,p.z,e);if(n<d){d=n;best=e;}}return best;}
  };
 }
+
+// Pick nearest valid tile/edge, preferring the requested orientation when tied.
+export function nearestBuildTarget(building,type,origin,side,clear,player,half=18){
+ let best=null,score=Infinity;for(let z=-half;z<half;z++)for(let x=-half;x<half;x++){const t=tileAt(x,z),d=(x-origin.x)**2+(z-origin.z)**2;if(d>score)continue;for(const s of type==='floor'?[0]:[side,(side+1)%4,(side+2)%4,(side+3)%4]){if(building.validate(type,t,s,clear,player))continue;const v=d+(s===side?0:.01);if(v<score){best={tile:t,side:s};score=v;}}}return best;
+}
+export function overviewZoom(aspect,half=18){return Math.max(half*1.12,half*Math.SQRT2*1.12/Math.max(.2,aspect));}
