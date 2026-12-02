@@ -17,11 +17,14 @@ export const ITEM_ICONS=Object.freeze({
   "animal_hide": "./assets/items/animal_hide.svg",
   "tanning_table": "./assets/items/tanning_table.svg",
   "leather_strips": "./assets/items/leather_strips.svg",
+  "stone_table": "./assets/items/stone_table.svg",
+  "cut_stone": "./assets/items/cut_stone.svg",
+  "spear": "./assets/items/spear.svg",
   "wood": "./assets/items/wood.svg",
   "rock": "./assets/items/rock.svg",
   "berries": "./assets/items/berries.svg"
 });
-export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",wood:'Wood',rock:'Rock',berries:'Berries'});
+export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",cut_stone:"Cut Stone",spear:"Thornwood Spear",wood:'Wood',rock:'Rock',berries:'Berries'});
 // Original in-world lore; descriptive flavor is separate from implemented mechanics.
 export const ITEM_LORE=Object.freeze({
   "axe": {
@@ -45,10 +48,13 @@ export const ITEM_LORE=Object.freeze({
   "raw_meat": {"category":"Food ingredient","description":"A precious provision from the woodland deer.","use":"Cook at an Ember Hearth. Eating is not yet implemented."},
   "cooked_meat": {"category":"Prepared food","description":"A simple meal from the hearth of a forgotten home.","use":"Prepared at an Ember Hearth; eating is not yet implemented."},
   "coal": {"category":"Fuel material","description":"Brittle charcoal left by the embers of old timber.","use":"Produced at an Ember Hearth for future fuel recipes."},
-  "campfire": {"category":"Workstation","description":"Weathered stones shelter a small bed of embers.","use":"Place on a floor. Cook venison or make charcoal."},
+  "campfire": {"category":"Workstation","description":"Weathered stones shelter a small bed of embers.","use":"Place on clear dry ground or a floor. Cook venison or make charcoal."},
   "animal_hide": {"category":"Material","description":"A rough hide from the woodland deer.","use":"Process at the Tanner's Workbench."},
-  "tanning_table": {"category":"Workstation","description":"A weathered timber frame once used by the village leatherworkers.","use":"Place on a floor. Processes Rough Hide into Leather Strips."},
+  "tanning_table": {"category":"Workstation","description":"A weathered timber frame once used by the village leatherworkers.","use":"Place on clear dry ground or a floor. Processes Rough Hide into Leather Strips."},
   "leather_strips": {"category":"Refined material","description":"Narrow strips of dark leather, saved for the tools and garments of a new settlement.","use":"Produced at the Tanner's Workbench; reserved for future recipes."},
+  "stone_table": {"category":"Workstation","description":"A sturdy bench bearing pale chips from the ruins of an old settlement.","use":"Place on suitable dry ground or a floor. Refines Rock into Cut Stone."},
+  "cut_stone": {"category":"Refined material","description":"A squared block of ancient gray stone, ready for a stronger settlement.","use":"Produced at the Mason's Table; reserved for future building tiers."},
+  "spear": {"category":"Starter equipment","description":"A simple piece of woodland equipment carried by those who venture beyond the hearth.","use":"Equip for fictional woodland encounters. Has individual durability."},
   "wood": {
     "category": "Resource",
     "description": "Weathered timber from a forest that has outlived its settlements. Even when the mist swallows the road, its grain remembers the warmth of a home.",

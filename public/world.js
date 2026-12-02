@@ -3,7 +3,7 @@ import {buildTreeVisuals,treeDimensions} from './tree-models.js';
 import {grassTuft} from './grass-models.js';
 import {buildBushVisuals} from './bush-models.js';
 import {inventory} from './inventory.js';
-import {nearestResource,harvestResource,resourceRule,findGatherPath,assignSizeTiers} from './gathering.js';
+import {nearestResource,harvestResource,resourceRule,findGatherPath,assignSizeTiers,resourceDistance} from './gathering.js';
 import {holdSlot,getHeldSlot,equipmentSnapshot,restoreEquipment} from './inventory.js';
 import {devSettings,setDevSetting,skipToHour} from './dev-settings.js';
 import {loadSave,writeSave,resetLocalWorld,restoreLocalWorld} from './save-game.js';
@@ -143,7 +143,8 @@ const exitGeo=new T.BufferGeometry();exitGeo.setAttribute('position',new T.Float
 const exitMark=new T.Mesh(exitGeo,new T.MeshBasicMaterial({color:0xa3ae85,transparent:true,opacity:.7,side:T.DoubleSide,depthWrite:false}));exitMark.renderOrder=8;scene.add(exitMark);
 
 const waterGeo=new T.PlaneGeometry(8,7,1,1);waterGeo.rotateX(-Math.PI/2);const water=new T.Mesh(waterGeo,new T.MeshStandardMaterial({color:0x354e4b,roughness:.32,metalness:.08,transparent:true,opacity:.89}));water.position.set(13,WATER,-13);water.receiveShadow=true;scene.add(water);
-const dummy=new T.Object3D(),colliders=[];
+const dummy=new T.Object3D(),colliders=[],caravanTiles=new Set();
+function caravanBlocked(x,z,r){for(const key of caravanTiles){const [tx,tz]=key.split(',').map(Number);if(Math.hypot(Math.max(0,Math.abs(x-tx-.5)-.5),Math.max(0,Math.abs(z-tz-.5)-.5))<r)return true;}return false;}
 function batch(geo,mat,transforms,shadow=true){
  const mesh=new T.InstancedMesh(geo,mat,transforms.length);
  transforms.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx||0,p.ry||0,p.rz||0);dummy.scale.set(p.sx||1,p.sy||1,p.sz||1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(p.color)mesh.setColorAt(i,new T.Color(p.color))});
@@ -410,6 +411,10 @@ function resize(){renderer.setSize(innerWidth,innerHeight);const a=innerWidth/in
 resize();addEventListener('resize',resize);
 function adjust(n){zoom=clamp(zoom+n,2,buildMode?Math.max(36,overviewZoom(innerWidth/innerHeight,HALF)*1.35):17);resize()}
 document.getElementById('plus').onclick=()=>adjust(-2);document.getElementById('minus').onclick=()=>adjust(2);
+const fullButton=document.getElementById('fullscreen');
+function syncFullscreen(){const active=Boolean(document.fullscreenElement||document.webkitFullscreenElement);fullButton.setAttribute('aria-pressed',String(active));fullButton.textContent=active?'Exit full':'Fullscreen';resize();}
+fullButton.addEventListener('click',async()=>{try{const active=document.fullscreenElement||document.webkitFullscreenElement;if(active){const exit=document.exitFullscreen||document.webkitExitFullscreen;if(!exit)throw Error('Fullscreen unavailable');await exit.call(document);}else{const root=document.documentElement,enter=root.requestFullscreen||root.webkitRequestFullscreen;if(!enter)throw Error('Fullscreen unavailable');await enter.call(root);}syncFullscreen();}catch{message('Fullscreen is unavailable in this browser. Try F11 on desktop.');}});
+document.addEventListener('fullscreenchange',syncFullscreen);document.addEventListener('webkitfullscreenchange',syncFullscreen);
 renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();adjust(Math.sign(e.deltaY)*1.4)},{passive:false});
 document.getElementById('quality').onclick=()=>{high=!high;renderer.shadowMap.enabled=high;renderer.setPixelRatio(high?Math.min(devicePixelRatio,1.5):1);renderer.setSize(innerWidth,innerHeight);ground.material.needsUpdate=true;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});document.getElementById('quality').textContent='Quality: '+(high?'High':'Low')};
 const keys=new Set();
@@ -418,7 +423,7 @@ const allowed=['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'];
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(allowed.includes(k)&&!modalOpen()){e.preventDefault();keys.add(k)}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
 document.addEventListener('inventory-open',()=>keys.clear());document.addEventListener('crafting-open',()=>keys.clear());
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(k)});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>keys.delete(k))});
-function openAt(x,z){return Math.abs(x)<=HALF-PLAYER_RADIUS&&Math.abs(z)<=HALF-PLAYER_RADIUS&&height(x,z)>WATER+.13&&!colliders.some(c=>(!c.node||c.node.ripe)&&(x-c.x)**2+(z-c.z)**2<(c.r+PLAYER_RADIUS)**2)&&!building.blocked(x,z,PLAYER_RADIUS)}
+function openAt(x,z){return Math.abs(x)<=HALF-PLAYER_RADIUS&&Math.abs(z)<=HALF-PLAYER_RADIUS&&height(x,z)>WATER+.13&&!colliders.some(c=>(!c.node||c.node.ripe)&&(x-c.x)**2+(z-c.z)**2<(c.r+PLAYER_RADIUS)**2)&&!building.blocked(x,z,PLAYER_RADIUS)&&!caravanBlocked(x,z,PLAYER_RADIUS)}
 const map=document.getElementById('map'),ctx=map.getContext('2d'),base=document.createElement('canvas');base.width=base.height=160;const bc=base.getContext('2d');
 const MAP_PIX=base.width, MAP_SCALE=MAP_PIX/SIZE;
 const mapCoord=v=>(v+HALF)*MAP_SCALE;
@@ -436,13 +441,14 @@ const farm=createFarm(),building=createBuilding(),soilMeshes=new Map(),drySoil=n
 const hideCoverMatrix=new T.Matrix4().makeScale(0,0,0);
 function clearGrass(t){for(const {mesh,group} of grassBatches){let changed=false;group.forEach((p,i)=>{if(Math.floor(p.x)===t.x&&Math.floor(p.z)===t.z){mesh.setMatrixAt(i,hideCoverMatrix);changed=true;}});if(changed)mesh.instanceMatrix.needsUpdate=true;}}
 function clearTile(t,forBuilding=false){
+ if(caravanTiles.has(t.key))return false;
  if(t.x< -HALF+2||t.x+1>HALF-2||t.z< -HALF+2||t.z+1>HALF-2)return false;
  let min=Infinity,max=-Infinity;for(const dx of [0,.5,1])for(const dz of [0,.5,1]){const y=height(t.x+dx,t.z+dz);if(y<WATER+(forBuilding?.13:.2)||(!forBuilding&&lake(t.x+dx,t.z+dz)<1.22))return false;min=Math.min(min,y);max=Math.max(max,y);}
  if(!forBuilding&&max-min>.45)return false;
  const overlap=(p,r)=>Math.hypot(Math.max(0,Math.abs(p.x-t.x-.5)-.5),Math.max(0,Math.abs(p.z-t.z-.5)-.5))<r;
  return !colliders.some(c=>(!c.node||c.node.ripe)&&overlap(c,c.r+.12))&&!resources.some(n=>(n.ripe||n.type==='berry_bush')&&overlap(n,.32))&&(forBuilding||!shrubs.some(n=>overlap(n,.45)));
 }
-const canTill=t=>clearTile(t)&&!building.floors.has(t.key)&&![0,1,2,3].some(s=>building.edges.has(edgeAt(t,s).key));
+const canTill=t=>clearTile(t)&&!building.benches.has(t.key)&&!building.chests.has(t.key)&&!building.floors.has(t.key)&&![0,1,2,3].some(s=>building.edges.has(edgeAt(t,s).key));
 const canBuild=t=>clearTile(t,true)&&!farm.get(t);
 function soilMesh(tile){
  let mesh=soilMeshes.get(tile.key);if(mesh){mesh.material=tile.wet?wetSoil:drySoil;return;}
@@ -468,6 +474,7 @@ function restoreBuildCover(t){for(const {mesh,index,matrix} of coverBackups.get(
 function removeBuildMesh(key){const g=buildMeshes.get(key);if(!g)return;scene.remove(g);g.traverse(o=>{if(o.isInstancedMesh)o.dispose();});buildMeshes.delete(key);}
 function redrawFloorEdges(t){for(let s=0;s<4;s++){const edge=building.edges.get(edgeAt(t,s).key);if(edge)drawBuildPiece(edge);}}
 
+function furnitureY(t){return building.floors.has(tileAt(t.x,t.z).key)?floorY(t):height(t.x+.5,t.z+.5);}
 function floorY(t){let y=-Infinity;for(const dx of [0,.5,1])for(const dz of [0,.5,1])y=Math.max(y,height(t.x+dx,t.z+dz));return y+.09;}
 function playerGround(x,z){const t=tileAt(Math.floor(x),Math.floor(z));return building.floors.has(t.key)?floorY(t):height(x,z);}
 // Cached, shared textured GLB templates; each instance retains its own storage state.
@@ -493,7 +500,7 @@ function drawBuildPiece(p){
  const g=new T.Group(),parts=buildTimber.map(()=>[]);g.userData.buildKey=p.key;if(isFurniture(p.type))g.rotation.y=furnitureRotation(p.rotation)*Math.PI/2;scene.add(g);buildMeshes.set(p.key,g);
  function board(x,y,z,w,h,d,mat,rz=0,ry=0){parts[mat].push({x,y,z,w,h,d,rz,ry});}
  function finish(){const obj=new T.Object3D();parts.forEach((list,i)=>{if(!list.length)return;const mesh=new T.InstancedMesh(buildBoxGeo,buildTimber[i],list.length);list.forEach((a,j)=>{obj.position.set(a.x,a.y,a.z);obj.rotation.set(0,a.ry,a.rz);obj.scale.set(a.w,a.h,a.d);obj.updateMatrix();mesh.setMatrixAt(j,obj.matrix);});mesh.castShadow=true;mesh.receiveShadow=true;mesh.computeBoundingSphere();g.add(mesh);});}
- if(p.type==='campfire'||p.type==='tanning_table'){g.position.set(p.x+.5,floorY(p),p.z+.5);g.add(p.type==='campfire'?woodlandArt.hearth():woodlandArt.tanning());return;}
+ if(p.type==='campfire'||p.type==='tanning_table'||p.type==='stone_table'){g.position.set(p.x+.5,furnitureY(p),p.z+.5);g.add(p.type==='campfire'?woodlandArt.hearth():p.type==='stone_table'?woodlandArt.masonry():woodlandArt.tanning());return;}
  if(p.type==='woodbench'){
   g.position.set(p.x+.5,floorY(p),p.z+.5);
   // Carpenter's trestle, weathered top, cross braces, wooden clamp and plank stock.
@@ -558,22 +565,27 @@ if(ruinOrigin){const {x,z}=ruinOrigin;for(let dz=0;dz<2;dz++)for(let dx=0;dx<3;d
 // Add scenery without changing the original resource RNG, or overwriting existing constructions.
 const wildlifeRand=random(SEED+8801),landmarks={pump:null,cart:null},deerNodes=[],crows=[];
 const oldResourceState=new Map((restored?.resources||[]).map(n=>[n.id,n]));
-function reservedTile(t){return building.floors.has(t.key)||farm.get(t)||[0,1,2,3].some(i=>building.edges.has(edgeAt(t,i).key));}
+function reservedTile(t){return building.floors.has(t.key)||building.benches.has(t.key)||building.chests.has(t.key)||farm.get(t)||[0,1,2,3].some(i=>building.edges.has(edgeAt(t,i).key));}
 function validScenery(t){return !reservedTile(t)&&clearTile(t,true)&&Math.hypot(t.x+.5-player.position.x,t.z+.5-player.position.z)>1.6;}
 function findScenery(preferredX,preferredZ){const ts=[];for(let z=-13;z<=12;z++)for(let x=-13;x<=12;x++)ts.push(tileAt(x,z));ts.sort((a,b)=>(a.x+.5-preferredX)**2+(a.z+.5-preferredZ)**2-((b.x+.5-preferredX)**2+(b.z+.5-preferredZ)**2));const t=ts.find(validScenery);return t?{x:t.x+.5,z:t.z+.5}:null;}
 function addSceneryResource(id,type,point,qty,model,radius=0){if(!point)return null;const n={id,type,x:point.x,z:point.z,ripe:true,quantity:qty,hits:0,visuals:[],model};const saved=oldResourceState.get(id);if(saved){n.ripe=saved.ripe;n.quantity=saved.quantity;n.hits=saved.hits;}model.position.set(n.x,playerGround(n.x,n.z),n.z);scene.add(model);resources.push(n);if(radius)colliders.push(n.type==='cart'?{x:n.x,z:n.z,r:radius}:{x:n.x,z:n.z,r:radius,node:n});if(!n.ripe)hideHarvested(n);return n;}
 landmarks.pump=restored?.landmarks?restored.landmarks.pump:findScenery(-3,2);
 let pumpModel=null;if(landmarks.pump){const p=landmarks.pump;pumpModel=woodlandArt.pump();pumpModel.position.set(p.x,height(p.x,p.z),p.z);scene.add(pumpModel);colliders.push({x:p.x,z:p.z,r:.41});}
-landmarks.cart=restored?.landmarks?restored.landmarks.cart:ruinOrigin?{x:ruinOrigin.x+2.5,z:ruinOrigin.z+1.5}:findScenery(3,2);
-if(landmarks.cart){const p=landmarks.cart,t=tileAt(Math.floor(p.x),Math.floor(p.z));if(building.floors.has(t.key)||farm.get(t)||building.blocked(p.x,p.z,.43)||Math.hypot(p.x-player.position.x,p.z-player.position.z)<.62)landmarks.cart=findScenery(p.x,p.z);}
-if(!landmarks.cart)landmarks.cart=findScenery(3,2);
-const caravan=addSceneryResource('ruined-cart','cart',landmarks.cart,3,woodlandArt.cart(),.43);
+function cartFootprint(p){const cx=Math.floor(p.x),cz=Math.floor(p.z),ts=[];for(let z=-1;z<=1;z++)for(let x=-1;x<=1;x++)ts.push(tileAt(cx+x,cz+z));return ts;}
+function validCart(p){return p&&cartFootprint(p).every(t=>validScenery(t)&&Math.hypot(t.x+.5,t.z+.5)>SPAWN_CLEAR+.7);}
+function findCart(x,z){const candidates=[];for(let tz=-12;tz<=12;tz++)for(let tx=-12;tx<=12;tx++)candidates.push({x:tx+.5,z:tz+.5});candidates.sort((p,q)=>(p.x-x)**2+(p.z-z)**2-((q.x-x)**2+(q.z-z)**2));return candidates.find(validCart)||null;}
+const oldCart=restored?.landmarks?.cart,preferred=oldCart|| (ruinOrigin?{x:ruinOrigin.x+3.5,z:ruinOrigin.z+1.5}:{x:3.5,z:2.5});
+landmarks.cart=validCart(preferred)?preferred:findCart(preferred.x,preferred.z);
+let cartModel=woodlandArt.cart();const cartRoot=new T.Group();cartRoot.add(cartModel);cartRoot.updateMatrixWorld(true);const cartBounds=new T.Box3().setFromObject(cartModel),cartSize=cartBounds.getSize(new T.Vector3()),cartCenter=cartBounds.getCenter(new T.Vector3()),cartScale=Math.min(2.75/cartSize.x,2.75/cartSize.z,1.75/cartSize.y);
+cartModel.scale.multiplyScalar(cartScale);cartModel.position.set(-cartCenter.x*cartScale,-cartBounds.min.y*cartScale,-cartCenter.z*cartScale);
+const caravan=addSceneryResource('ruined-cart','cart',landmarks.cart,3,cartRoot);if(caravan){for(const t of cartFootprint(landmarks.cart))caravanTiles.add(t.key);}
+
 for(let i=0;i<3;i++){const point=findScenery(-7+i*7,5+i);addSceneryResource('linen-'+i,'cloth',point,2,woodlandArt.bundle());}
 for(let i=0;i<3;i++){const point=findScenery(-8+i*7,-5-i*2),n=addSceneryResource('stag-'+i,'deer',point,2,woodlandArt.deer());if(n){n.origin={x:n.x,z:n.z};n.phase=wildlifeRand()*6.28;deerNodes.push(n);}}
 const crowVisits=createCrowVisits(Math.random);
 for(let i=0;i<5;i++){const bird=woodlandArt.crow(i===4);scene.add(bird.root);bird.root.visible=false;bird.phase=i*.67;bird.index=i;crows.push(bird);}
 function nearPump(){return landmarks.pump&&Math.hypot(player.position.x-landmarks.pump.x,player.position.z-landmarks.pump.z)<1.4;}
-function nearEmptyCart(){return caravan&&!caravan.ripe&&Math.hypot(player.position.x-caravan.x,player.position.z-caravan.z)<1.45;}
+function nearEmptyCart(){return caravan&&!caravan.ripe&&resourceDistance(caravan,player.position)<1.45;}
 function updateWildlife(t,dt){
  const deerOpen=(x,z)=>openAt(x,z)&&Math.abs(x)<HALF-1&&Math.abs(z)<HALF-1&&!building.floors.has(tileAt(Math.floor(x),Math.floor(z)).key);
  for(const n of deerNodes){if(!n.ripe)continue;const result=deerStep(n,player.position,dt,t,deerOpen);if(result.moving){const delta=result.angle-n.model.rotation.y;n.model.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*14);}const stride=result.fleeing?15:5,amplitude=result.moving?(result.fleeing?.58:.24):0;
@@ -598,7 +610,7 @@ let buildMode=false,buildType='floor',buildTarget=null,buildSide=0,savedZoom=10.
 const demolishBounds=new T.Box3(),demolishOutline=new T.Box3Helper(demolishBounds,0xed7063);demolishOutline.material.depthTest=false;demolishOutline.renderOrder=20;demolishOutline.visible=false;scene.add(demolishOutline);
 const buildFocus=new T.Vector3(),buildPanel=document.getElementById('build-panel'),buildToggle=document.getElementById('build-toggle'),buildStatus=document.getElementById('build-status'),placeButton=document.getElementById('build-place');
 function cancelFurnitureMove(){
- if(moveMesh&&moveKey){const p=building.pieceAt(moveKey);if(p){moveMesh.position.set(p.x+.5,floorY(p),p.z+.5);moveMesh.rotation.y=furnitureRotation(p.rotation)*Math.PI/2;moveMesh.updateMatrixWorld(true);}}
+ if(moveMesh&&moveKey){const p=building.pieceAt(moveKey);if(p){moveMesh.position.set(p.x+.5,furnitureY(p),p.z+.5);moveMesh.rotation.y=furnitureRotation(p.rotation)*Math.PI/2;moveMesh.updateMatrixWorld(true);}}
  moveKey=null;moveMesh=null;
 }
 function highlightBuild(t,color,type=buildType){
@@ -611,7 +623,7 @@ function highlightBuild(t,color,type=buildType){
 function refreshBuild(){if(!buildMode)return;const destroying=buildType==='destroy',moving=buildType==='move',rotate=document.getElementById('build-rotate');rotate.disabled=destroying||buildType==='floor'||(moving&&!moveKey);placeButton.textContent=destroying?(demolishArmed?'Confirm destroy':'Destroy'):moving?'Place furniture':'Place';placeButton.classList.toggle('destroy-action',destroying);demolishOutline.visible=false;
  if(moving){
   const p=building.pieceAt(moveKey);if(!p||!buildTarget){buildStatus.textContent='Select furniture or workstation to lift';placeButton.disabled=true;buildOutline.visible=buildPreview.visible=false;return;}
-  const error=building.moveError(moveKey,buildTarget,buildSide,player.position);
+  const error=building.moveError(moveKey,buildTarget,buildSide,player.position,canBuild);
   if(moveMesh){moveMesh.position.set(buildTarget.x+.5,building.floors.has(buildTarget.key)?floorY(buildTarget)+.12:height(buildTarget.x+.5,buildTarget.z+.5)+.12,buildTarget.z+.5);moveMesh.rotation.y=furnitureRotation(buildSide)*Math.PI/2;moveMesh.updateMatrixWorld(true);}
   buildStatus.textContent='Moving '+(p.type==='chest'?'Chest Lv. '+p.level:ITEM_NAMES[p.type])+' • '+(buildSide*90)+'° • '+(error||'Ready — contents kept');placeButton.disabled=!!error;highlightBuild(buildTarget,error?0xd47766:0x83dc65,p.type);return;
  }
@@ -633,12 +645,13 @@ document.querySelectorAll('[data-build]').forEach(b=>b.addEventListener('click',
 function placeBuild(){if(!buildMode||placeButton.disabled)return;
  if(buildType==='move'){
   if(!moveKey||!buildTarget)return;
-  const result=building.moveFurniture(moveKey,buildTarget,buildSide,player.position);
+  const result=building.moveFurniture(moveKey,buildTarget,buildSide,player.position,canBuild);
   if(result.piece){removeBuildMesh(result.oldKey);moveKey=null;moveMesh=null;drawBuildPiece(result.piece);message('Furniture moved — contents kept');buildTarget=null;saveNow();}else message(result.error);refreshBuild();return;
  }
  if(buildType==='destroy'){if(building.destroyError(demolishKey)){refreshBuild();return;}if(!demolishArmed){demolishArmed=true;refreshBuild();return;}const result=building.destroy(demolishKey);if(result.piece){removeBuildMesh(result.piece.key);if(result.piece.type==='floor'){restoreBuildCover(result.piece);redrawFloorEdges(result.piece);}player.position.y=playerGround(player.position.x,player.position.z);message('Destroyed '+result.piece.type);demolishKey=null;demolishArmed=false;saveNow();}else message(result.error);refreshBuild();return;}
  if(!buildTarget)return;const target=buildTarget,result=building.place(buildType,target,buildSide,canBuild,player.position,inventory,devSettings.freeBuild);if(result.piece){drawBuildPiece(result.piece);if(result.piece.type==='floor')redrawFloorEdges(result.piece);player.position.y=playerGround(player.position.x,player.position.z);message('Built level '+result.piece.level+' '+result.piece.type);autoSelect(target);saveNow();}else{message(result.error);refreshBuild();}}
 placeButton.addEventListener('click',placeBuild);
+document.addEventListener('inventory-place',e=>{const button=[...document.querySelectorAll('[data-build]')].find(b=>b.dataset.build===e.detail);if(!button||!isFurniture(e.detail))return;if(!buildMode)toggleBuild(true);button.click();});
 const buildRay=new T.Raycaster(),buildPointer=new T.Vector2();
 function selectAtScreen(e){
  const r=renderer.domElement.getBoundingClientRect();buildPointer.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);camera.updateMatrixWorld(true);buildRay.setFromCamera(buildPointer,camera);
@@ -698,8 +711,8 @@ function pickup(){
  if(result.tool){if(result.tool.broken){holdSlot(-1);setAuto(false);}else holdSlot(result.tool.index);}
  if(result.status==='picked'){hideHarvested(result.node);path=[];}
  if(result.status==='picked'||result.status==='working')saveNow();
- if(result.status==='full'||result.status==='missing_tool')setAuto(false);
- message((result.status==='full'?'Not enough inventory space':result.status==='missing_tool'?'Need '+(ITEM_NAMES[result.rule.tool]||result.rule.tool):result.status==='working'?result.rule.label+' '+result.hits+'/'+result.rule.hits:'+'+result.count+' '+result.rule.name+(result.node.type==='deer'?' + 1 Rough Hide':''))+(result.tool?.broken?' • '+ITEM_NAMES[result.rule.tool]+' broke':''));
+ if(result.status==='full'||result.status==='missing_tool'||result.status==='wrong_equipment')setAuto(false);
+ message((result.status==='full'?'Not enough inventory space':result.status==='missing_tool'?'Need '+(ITEM_NAMES[result.rule.tool]||result.rule.tool):result.status==='wrong_equipment'?'Equip suitable game equipment or use fist':result.status==='working'?result.rule.label+' '+result.hits+'/'+result.rule.hits:'+'+result.count+' '+result.rule.name+(result.node.type==='deer'?' + 1 Rough Hide':''))+(result.tool?.broken?' • '+ITEM_NAMES[result.rule.tool]+' broke':''));
  updateGather();
 }
 function autoStep(dt){
