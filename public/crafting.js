@@ -1,4 +1,5 @@
 import {inventory} from './inventory.js';
+import {devSettings} from './dev-settings.js';
 import {ITEM_NAMES,renderItemIcon,getItemLore} from './item-icons.js';
 import {RECIPES,toolMax,WATER_CAPACITY} from './crafting-rules.js';
 function mountCrafting(){
@@ -18,12 +19,13 @@ function mountCrafting(){
   button.addEventListener('click',()=>{const result=inventory.craft(recipe.id);status.textContent=result==='crafted'?ITEM_NAMES[recipe.id]+' crafted.':result==='full'?'Not enough backpack space.':'Not enough materials.';});
   card.append(icon,heading,durability,lore,ingredients,button);list.append(card);return {recipe,requirements,button};
  });
- inventory.subscribe(slots=>{
+ function refresh(slots=inventory.snapshot()){
   for(const {recipe,requirements,button} of rows){
-   for(const {id,count,entry,label} of requirements){const n=slots.reduce((sum,s)=>sum+(s?.id===id?s.count:0),0);label.textContent=ITEM_NAMES[id]+' '+n+'/'+count;entry.dataset.ready=String(n>=count);}
-   const state=inventory.craftStatus(recipe.id);button.disabled=state!=='crafted';button.textContent=state==='full'?'Backpack full':state==='missing_materials'?'Missing materials':'Craft';
+   for(const {id,count,entry,label} of requirements){const n=slots.reduce((sum,s)=>sum+(s?.id===id?s.count:0),0);label.textContent=ITEM_NAMES[id]+' '+n+'/'+count;entry.dataset.ready=String(devSettings.freeCraft||n>=count);}
+   const state=inventory.craftStatus(recipe.id);button.disabled=state!=='crafted';button.textContent=state==='full'?'Backpack full':state==='missing_materials'?'Missing materials':devSettings.freeCraft?'Craft free':'Craft';
   }
- });
+ }
+ inventory.subscribe(refresh);document.addEventListener('dev-settings-change',()=>refresh());
  function open(){if(panel.open||document.getElementById('bag-panel')?.open)return;status.textContent='';panel.showModal();toggle.setAttribute('aria-expanded','true');document.dispatchEvent(new Event('crafting-open'));}
  function shut(){if(panel.open)panel.close();}
  toggle.addEventListener('click',open);close.addEventListener('click',shut);

@@ -1,6 +1,7 @@
 import {ITEM_NAMES,renderItemIcon,getItemLore} from './item-icons.js';
 import {toolMax,RECIPES,WATER_CAPACITY} from './crafting-rules.js';
 import {createQuickSlots} from './quick-slots.js';
+import {devSettings} from './dev-settings.js';
 // Inventory state and HUD. Gathering and persistence are intentionally separate.
 export function createInventory(){
  const capacity=16,slots=Array(capacity).fill(null),listeners=new Set();
@@ -28,7 +29,7 @@ export function createInventory(){
  function planCraft(id){
   const recipe=RECIPES.find(r=>r.id===id);if(!recipe)return {status:'invalid'};
   const next=snapshot();
-  for(const [material,required] of Object.entries(recipe.ingredients)){
+  for(const [material,required] of Object.entries(devSettings.freeCraft?{}:recipe.ingredients)){
    let left=required;for(let i=0;i<capacity&&left;i++){const s=next[i];if(s?.id!==material)continue;const n=Math.min(left,s.count);s.count-=n;left-=n;if(!s.count)next[i]=null;}
    if(left)return {status:'missing_materials'};
   }
@@ -51,6 +52,7 @@ export function createInventory(){
   commit(next,map);return true;
  }
  return {capacity,snapshot,findTool,move,sort,
+  restore(saved){if(!Array.isArray(saved)||saved.length!==capacity)return false;const next=[];for(const entry of saved){if(entry===null){next.push(null);continue;}if(!entry||!Object.hasOwn(ITEM_NAMES,entry.id)||entry.count>20)return false;const item=normalize({...entry,name:ITEM_NAMES[entry.id]});if(!item)return false;next.push(item);}commit(next);return true;},
   setSlot(i,item){if(!validIndex(i))return false;const n=item===null?null:normalize(item);if(item!==null&&!n)return false;const next=snapshot();next[i]=n;commit(next);return true;},
   addItem(item,maxStack=20){const next=snapshot();if(!insert(next,item,maxStack))return false;commit(next);return true;},
   craftStatus(id){return planCraft(id).status;},
@@ -72,6 +74,7 @@ function mountInventory(inventory){
   const lorePanel=document.getElementById('bag-lore'),category=document.getElementById('bag-item-category'),description=document.getElementById('bag-item-lore'),use=document.getElementById('bag-item-use');
   if(!button||!panel||!grid||!close||!title||!info||!lorePanel||!category||!description||!use)return;
   let selected=-1,slots=inventory.snapshot(),drag=null,suppressClick=false;
+  const handDrop=document.getElementById('bag-hand-drop');
   const ghost=document.createElement('div');ghost.className='bag-drag-ghost';ghost.hidden=true;panel.append(ghost);
   const cells=Array.from({length:inventory.capacity},(_,index)=>{
     const cell=document.createElement('button');cell.type='button';cell.className='bag-slot';cell.dataset.bagIndex=String(index);cell.setAttribute('aria-pressed','false');
@@ -97,6 +100,7 @@ function mountInventory(inventory){
       name.textContent=item?item.name:'';
       quantity.textContent=item&&item.count>1?String(item.count):'';
     });
+    const active=slots[heldIndex];renderHandArt(handDrop.querySelector('.bag-hand-art'),active);handDrop.querySelector('.bag-hand-label').textContent=active?.name||'Drop item here';handDrop.setAttribute('aria-label',active?'Held '+active.name+'; drop another item to switch':'Hand: drop an item to equip');
     const item=slots[selected];
     const detailIcon=document.getElementById('bag-detail-icon');
     if(detailIcon){renderItemIcon(detailIcon,item?.id);detailIcon.hidden=!item;}
@@ -110,11 +114,12 @@ function mountInventory(inventory){
     description.textContent=lore?.description||'';
     use.textContent=lore?.use||'';
   }
-  function dropTarget(e){const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-bag-index]');return el&&grid.contains(el)?Number(el.dataset.bagIndex):-1;}
-  function endDrag(e,cancel=false){if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;ghost.hidden=true;cells.forEach(c=>{c.cell.classList.remove('drag-source','drag-target');});if(d.active){suppressClick=true;if(!cancel&&d.target>=0&&d.target!==d.from){inventory.move(d.from,d.target);selected=d.target;render();}}}
-  panel.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.active&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;if(!drag.active){drag.active=true;renderItemIcon(ghost,slots[drag.from]?.id);ghost.hidden=false;drag.cell.classList.add('drag-source');}e.preventDefault();ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px';drag.target=dropTarget(e);cells.forEach((c,i)=>c.cell.classList.toggle('drag-target',i===drag.target&&i!==drag.from));});
+  function dropTarget(e){const hit=document.elementFromPoint(e.clientX,e.clientY);if(hit?.closest('#bag-hand-drop')===handDrop)return -2;const el=hit?.closest('[data-bag-index]');return el&&grid.contains(el)?Number(el.dataset.bagIndex):-1;}
+  function endDrag(e,cancel=false){if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;ghost.hidden=true;cells.forEach(c=>{c.cell.classList.remove('drag-source','drag-target');});handDrop.classList.remove('drag-target');if(d.active){suppressClick=true;if(!cancel&&d.target===-2&&slots[d.from]){holdSlot(d.from);selected=d.from;render();}else if(!cancel&&d.target>=0&&d.target!==d.from){inventory.move(d.from,d.target);selected=d.target;render();}}}
+  panel.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.active&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;if(!drag.active){drag.active=true;renderItemIcon(ghost,slots[drag.from]?.id);ghost.hidden=false;drag.cell.classList.add('drag-source');}e.preventDefault();ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px';drag.target=dropTarget(e);handDrop.classList.toggle('drag-target',drag.target===-2);cells.forEach((c,i)=>c.cell.classList.toggle('drag-target',i===drag.target&&i!==drag.from));});
   panel.addEventListener('pointerup',e=>{if(drag?.active)drag.target=dropTarget(e);endDrag(e);});panel.addEventListener('pointercancel',e=>endDrag(e,true));panel.addEventListener('lostpointercapture',e=>endDrag(e,true));
   document.getElementById('bag-sort').addEventListener('click',()=>inventory.sort());
+  handDrop.addEventListener('click',()=>{if(suppressClick){suppressClick=false;return;}if(slots[selected])holdSlot(heldIndex===selected?-1:selected);else if(heldIndex>=0)holdSlot(-1);});
   inventory.subscribe((next,remap)=>{if(remap&&selected>=0)selected=remap[selected]??-1;slots=next;render();});
   document.getElementById('bag-hold').addEventListener('click',()=>{const item=slots[selected];if(item)holdSlot(heldIndex===selected?-1:selected);});
   document.addEventListener('held-item-change',render);
@@ -164,6 +169,8 @@ function activateQuick(n){
  const next=quickSlots.exchange(n,heldIndex,slots);returnPocket=next>=0?n:-1;setHeld(next);
 }
 export function getHeldSlot(){return heldIndex;}
+export function equipmentSnapshot(){return {held:heldIndex,pockets:quickSlots.snapshot(),returnPocket};}
+export function restoreEquipment(saved){const slots=inventory.snapshot(),held=Number.isInteger(saved?.held)&&slots[saved.held]?saved.held:-1;quickSlots.restore(saved?.pockets,slots,held);returnPocket=Number.isInteger(saved?.returnPocket)&&saved.returnPocket>=0&&saved.returnPocket<3&&held>=0?saved.returnPocket:-1;setHeld(held);}
 function updateDurability(el,item){
  if(!el)return;
  const isCan=item?.id==='watering_can',max=isCan?WATER_CAPACITY:toolMax(item?.id),ratio=max?(isCan?item.water:item.durability)/max:0;
@@ -171,13 +178,14 @@ function updateDurability(el,item){
  el.style.setProperty('--durability',Math.max(0,Math.min(1,ratio))*100+'%');
  el.dataset.condition=isCan?'water':ratio<=.25?'low':ratio<=.5?'worn':'good';
 }
+function renderHandArt(art,item){if(item){renderItemIcon(art,item.id);}else if(art.dataset.iconId!=='__fist'){art.dataset.iconId='__fist';art.replaceChildren();const img=document.createElement('img');img.src='./assets/ui/fist.svg';img.alt='';img.draggable=false;art.append(img);}}
 function renderHeld(slots=inventory.snapshot()){
  const item=slots[heldIndex];
  if(!item||item.id!==heldItemId){heldIndex=-1;heldItemId=null;returnPocket=-1;}
  const active=slots[heldIndex];
  if(typeof document==='undefined')return;
  const slot=document.getElementById('held-item');
- if(slot){const item=active;const art=slot.querySelector('.held-icon');if(item){renderItemIcon(art,item.id);}else if(art.dataset.iconId!=='__fist'){art.dataset.iconId='__fist';art.replaceChildren();const img=document.createElement('img');img.src='./assets/ui/fist.svg';img.alt='';img.draggable=false;art.append(img);}slot.querySelector('.held-name').textContent=item?.name||'';slot.classList.toggle('is-empty',!item);updateDurability(slot.querySelector('.held-durability'),item);slot.querySelector('.held-condition').textContent=item?.id==='watering_can'?item.water+'/'+WATER_CAPACITY+' water':toolMax(item?.id)?item.durability+'/'+toolMax(item.id):'';slot.setAttribute('aria-label',item?'Held item: '+item.name+(item.id==='watering_can'?', water '+item.water+'/'+WATER_CAPACITY:toolMax(item.id)?', durability '+item.durability+'/'+toolMax(item.id):'')+'; unequip':'Fist; open inventory');}
+ if(slot){const item=active;const art=slot.querySelector('.held-icon');renderHandArt(art,item);slot.querySelector('.held-name').textContent=item?.name||'';slot.classList.toggle('is-empty',!item);updateDurability(slot.querySelector('.held-durability'),item);slot.querySelector('.held-condition').textContent=item?.id==='watering_can'?item.water+'/'+WATER_CAPACITY+' water':toolMax(item?.id)?item.durability+'/'+toolMax(item.id):'';slot.setAttribute('aria-label',item?'Held item: '+item.name+(item.id==='watering_can'?', water '+item.water+'/'+WATER_CAPACITY:toolMax(item.id)?', durability '+item.durability+'/'+toolMax(item.id):'')+'; unequip':'Fist; open inventory');}
 }
 function setHeld(index){
  const slots=inventory.snapshot(),item=slots[index];heldIndex=item?index:-1;heldItemId=item?.id??null;

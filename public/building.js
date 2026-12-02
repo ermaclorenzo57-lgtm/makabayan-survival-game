@@ -14,8 +14,8 @@ export function createBuilding(){
   return '';
  }
  function seed(type,t,side=0,ruined=false){const p=type==='floor'?{...t,type,level:1}:{...edgeAt(t,side),type,level:1,ruined,open:false};(type==='floor'?floors:edges).set(p.key,p);return p;}
- return {floors,edges,validate,seed,place(type,t,side,clear,player,inventory){
-  const error=validate(type,t,side,clear,player);if(error)return {error};if(!inventory.spend(BUILD_RECIPES[type]))return {error:'Not enough materials'};return {piece:seed(type,t,side)};
+ return {floors,edges,validate,seed,place(type,t,side,clear,player,inventory,free=false){
+  const error=validate(type,t,side,clear,player);if(error)return {error};if(!free&&!inventory.spend(BUILD_RECIPES[type]))return {error:'Not enough materials'};return {piece:seed(type,t,side)};
  },blocked(x,z,r){for(const e of edges.values()){if(e.type==='door'&&e.open)continue;if(edgeDistance(x,z,e)<r+.065)return true;}return false;},
  nearDoor(p,r=1.25){let best=null,d=r;for(const e of edges.values()){if(e.type!=='door'||e.ruined)continue;const n=edgeDistance(p.x,p.z,e);if(n<d){d=n;best=e;}}return best;}
  };
