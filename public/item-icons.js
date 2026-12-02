@@ -7,17 +7,17 @@ export const ITEM_ICONS=Object.freeze({
   "rock": "./assets/items/rock.svg",
   "berries": "./assets/items/berries.svg"
 });
-export const ITEM_NAMES=Object.freeze({axe:'Wooden Axe',pickaxe:'Wooden Pickaxe',wood:'Wood',stone:'Stone',rock:'Rock',berries:'Berries'});
+export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',wood:'Wood',stone:'Stone',rock:'Rock',berries:'Berries'});
 // Original in-world lore; descriptive flavor is separate from implemented mechanics.
 export const ITEM_LORE=Object.freeze({
   "axe": {
     "category": "Gathering tool",
-    "description": "Carved from the last timber of a forgotten village. Every fallen tree buys another night beneath a roof, but the woodland never forgets what is taken.",
+    "description": "A chipped stone head bound to timber from a forgotten village. Every fallen tree buys another night beneath a roof, but the woodland never forgets what is taken.",
     "use": "Used to chop trees. Loses durability on each successful chop; craft a replacement when it breaks."
   },
   "pickaxe": {
     "category": "Gathering tool",
-    "description": "A crude wooden relic of those who once sought shelter beneath the hills. The earth answers each strike with an echo that seems to come from somewhere deeper.",
+    "description": "A weathered stone pick on a wooden haft, a relic of those who once sought shelter beneath the hills. The earth answers each strike with an echo from somewhere deeper.",
     "use": "Used to mine boulders. Loses durability on each successful mining hit; craft a replacement when it breaks."
   },
   "wood": {
