@@ -290,6 +290,30 @@ const pack=new T.Mesh(new T.BoxGeometry(.38,.51,.24),new T.MeshStandardMaterial(
 const ring=new T.Mesh(new T.RingGeometry(.53,.57,32),new T.MeshBasicMaterial({color:0xd7ddad,transparent:true,opacity:.6,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.035;player.add(ring);
 player.scale.setScalar(PLAYER_SCALE);
 player.position.set(SPAWN_X,height(SPAWN_X,SPAWN_Z),SPAWN_Z);
+// The supplied arms-down character is a static GLB, not a skeletal rig.
+// Keep the placeholder visible until the asset is successfully loaded.
+let activeAvatar=null;
+async function loadPlayerAvatar(url){
+ const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js');
+ const gltf=await new GLTFLoader().loadAsync(url);
+ const model=gltf.scene;
+ model.updateMatrixWorld(true);
+ const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());
+ if(box.isEmpty()||!Number.isFinite(size.y)||size.y<=0)throw Error('Character has invalid geometry');
+ // Normalize to existing 1.13-world-unit player height after parent scale .64.
+ const fit=1.76/size.y;
+ const holder=new T.Group();
+ model.position.set(-center.x*fit,-box.min.y*fit,-center.z*fit);
+ model.scale.setScalar(fit);
+ model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ holder.add(model);
+ if(activeAvatar)player.remove(activeAvatar);
+ player.add(holder);activeAvatar=holder;
+ body.visible=head.visible=pack.visible=false;
+}
+const playerAsset='./assets/character_medieval_arms_down.glb';
+loadPlayerAvatar(playerAsset).catch(e=>console.info('Custom character not loaded; using placeholder.',e.message));
+
 let zoom=10.5, high=true;
 const camera=new T.OrthographicCamera(-20,20,15,-15,.1,240);const offset=new T.Vector3(26,32,26);
 function resize(){renderer.setSize(innerWidth,innerHeight);const a=innerWidth/innerHeight;camera.left=-zoom*a;camera.right=zoom*a;camera.top=zoom;camera.bottom=-zoom;camera.updateProjectionMatrix()}
