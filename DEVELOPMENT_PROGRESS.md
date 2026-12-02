@@ -5,12 +5,12 @@
 - Project: Makabayan Survival, original Philippine-inspired semi-realistic dark fantasy survival RPG; isometric, zone-based gameplay inspired by Last Day on Earth and Frostborn, not a copy of their assets.
 - Repository: https://github.com/ermaclorenzo57-lgtm/makabayan-survival-game (production branch: main).
 - Official live game URL (provided by the owner): https://makabayan-survival-game.pages.dev/
-- Latest gameplay version: v0.1.8 — Branching Bushes and Dark Zone Boundary. Gameplay source commit: e2e5f0674f158c00f33bd9fb8a85c3bf6d7230b9.
+- Latest gameplay version: v0.1.9 — Textured Dark Mist and Angular Stones. Gameplay source commit: 89fe0e0841829a501ab85c8f4a9211f02e8c4a85.
 - Source: public/index.html (HTML, HUD, touch controls, pinned Three.js import map); public/world.js (terrain, resources, rendering, movement, collision, minimap); public/tree-models.js (seeded procedural tree geometry data); public/bush-models.js (seeded branch, leaf and berry geometry data). Static Cloudflare Pages hosting; no backend or build dependencies yet.
-- Current design baseline: 36 x 36 one-unit tiles; 18 scattered trees (five branching variants, including four leafless deadwood trees; no spherical canopies), eight scattered berry bushes (four individual-leaf variants, provisional yield three each), 32 ordinary shrubs (three individual-leaf variants), small spawn clearing, pond, paths, rocks, grasses, dark moss/soil, nonblocking ground litter, animated dark exterior fog and marked exit boundary. Player scale 0.64, radius 0.19, speed 4.3, default orthographic half-height 10.5. Do not revert to earlier map sizes or tree densities from the historical notes.
+- Current design baseline: 36 x 36 one-unit tiles; 18 scattered trees (five branching variants, including four leafless deadwood trees; no spherical canopies), eight scattered berry bushes (four individual-leaf variants, provisional yield three each), 32 ordinary shrubs (three individual-leaf variants), small spawn clearing, pond, paths, 13 stones (four angular rock variants), grasses, dark moss/soil, nonblocking ground litter, animated textured charcoal-gray exterior mist and marked exit boundary. Player scale 0.64, radius 0.19, speed 4.3, default orthographic half-height 10.5. Do not revert to earlier map sizes or tree densities from the historical notes.
 - Prioritize open buildable-looking space, natural variation, tile-relative proportions, resource readability and mobile browser performance.
 - Completed features are prototype-level. Harvesting, inventory, crafting, building, animated character, multiplayer, persistence and zone travel are not implemented.
-- Validation: code syntax, deterministic tree/bush generation and exact resource-coordinate preservation checks passed. Fog shader compilation and visual appearance require browser testing. The owner's deployment URL is recorded, but live WebGL rendering, device FPS and actual deployed commit have not been independently verified.
+- Validation: code syntax, deterministic tree/bush generation and exact resource-coordinate preservation checks passed. Four angular stone geometries also passed finite/nondegenerate triangle checks. Owner screenshot confirms v0.1.8 rendered in their browser, but showed a nearly black exterior rather than visible fog. Revised v0.1.9 fog shader, visual appearance and device FPS remain unverified.
 
 ## Mandatory handoff workflow for future development sessions
 
@@ -114,6 +114,15 @@ Status: committed on main; live browser acceptance pending.
 - Actual movement boundary remains unchanged; travel to a world map is not implemented. No change to resource harvesting, player scale or current 18 trees.
 - Limitations: live WebGL shader compilation, fog appearance, bush readability and mobile FPS not verified. Next: visually review the deployed build and implement resource gathering or zone travel when requested.
 - Changed files: public/bush-models.js, public/world.js, public/index.html, DEVELOPMENT_PROGRESS.md. Cloudflare settings unchanged.
+
+## v0.1.9 — Textured Dark Mist and Angular Stones (2026-12-02)
+Status: committed on main; revised live rendering pending.
+
+- Owner screenshot of deployed v0.1.8 showed nearly black exterior with a blurred boundary rather than recognizable fog. Replaced four near-black sheets with three animated, layered slate-gray mist sheets using multiscale noise, drifting billows and wisps, visible tonal contrast and lower upper-layer opacity. Exterior ground lightened slightly; fog remains outside playable bounds. Extended decorative surround.
+- Replaced round-looking stone resources with four original angular mesh families: fractured slab, jagged shard, split boulder and weathered flint, with uneven polygon rings, slanted fracture faces, darker muted gray palettes and per-face shading. Small decorative gravel also uses angular geometry.
+- Existing map generation and collision unchanged: 36 x 36 tiles, 18 trees, 13 stone nodes (4/3/3/3 by variant), 32 shrubs and 8 berry bushes. Exit marker retained.
+- Verification: JS syntax parsed; generated all four rock shapes with a lightweight geometry test harness, 36/30/42/36 triangles, all finite and nondegenerate. No live WebGL shader compilation or FPS measurement for the new version. Initial contrast is an artistic default subject to owner feedback.
+- Changed files: public/world.js, public/index.html, DEVELOPMENT_PROGRESS.md. Cloudflare settings unchanged. Next: review the updated mist and rocks in the deployed browser, adjust if necessary, then continue resource gathering or owner-directed work.
 
 ## Deploy
 Cloudflare Pages > import existing Git repository > makabayan-survival-game.
