@@ -1,4 +1,4 @@
-// References to backpack slots, not extra storage.
+// Quick pockets reference backpack entries. The active entry is excluded from the pocket row.
 export function createQuickSlots(count=3){
  const refs=Array(count).fill(null);
  return {
@@ -6,6 +6,16 @@ export function createQuickSlots(count=3){
    if(refs[n]?.index===index&&refs[n]?.id===slots[index].id){refs[n]=null;return true;}
    for(let k=0;k<refs.length;k++)if(refs[k]?.index===index)refs[k]=null;
    refs[n]={index,id:slots[index].id};return true;
+  },
+  clear(n){if(Number.isInteger(n)&&n>=0&&n<refs.length)refs[n]=null;},
+  locate(index,slots){return refs.findIndex(ref=>ref&&ref.index===index&&slots[index]?.id===ref.id);},
+  vacant(){return refs.findIndex(ref=>!ref);},
+  exchange(n,heldIndex,slots){
+   if(!Number.isInteger(n)||n<0||n>=refs.length)return heldIndex;
+   const ref=refs[n],incoming=ref&&slots[ref.index]?.id===ref.id?ref.index:-1;
+   refs[n]=null;
+   if(slots[heldIndex]&&heldIndex!==incoming){for(let k=0;k<refs.length;k++)if(refs[k]?.index===heldIndex)refs[k]=null;refs[n]={index:heldIndex,id:slots[heldIndex].id};}
+   return incoming;
   },
   reconcile(slots){for(let k=0;k<refs.length;k++){const ref=refs[k];if(ref&&slots[ref.index]?.id!==ref.id)refs[k]=null;}},
   get(n,slots){const ref=refs[n];return ref&&slots[ref.index]?.id===ref.id?{index:ref.index,item:slots[ref.index]}:null;},

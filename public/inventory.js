@@ -81,7 +81,7 @@ function mountInventory(inventory){
     const detailIcon=document.getElementById('bag-detail-icon');
     if(detailIcon){renderItemIcon(detailIcon,item?.id);detailIcon.hidden=!item;}
     const hold=document.getElementById('bag-hold');hold.disabled=!item;hold.textContent=item&&heldIndex===selected?'Unequip':'Hold item';
-    for(const b of document.querySelectorAll('[data-assign-quick]')){const n=Number(b.dataset.assignQuick),ref=quickSlots.get(n,slots);b.disabled=!item;b.setAttribute('aria-pressed',String(ref?.index===selected));b.textContent=ref?.index===selected?'Clear '+(n+1):'Slot '+(n+1);b.title=ref?ref.item.name:'Unassigned';}
+    for(const b of document.querySelectorAll('[data-assign-quick]')){const n=Number(b.dataset.assignQuick),ref=quickSlots.get(n,slots);b.disabled=!item;b.setAttribute('aria-pressed',String(ref?.index===selected));b.textContent=ref?.index===selected?'Clear '+(n+1):heldIndex===selected?'Stow '+(n+1):'Slot '+(n+1);b.title=ref?ref.item.name:'Unassigned';}
     title.textContent=selected<0?'No item selected':item?item.name:'Empty slot';
     info.textContent=selected<0?'Select a backpack slot to inspect its contents.':item?(toolMax(item.id)?'Durability: '+item.durability+' / '+toolMax(item.id):'Quantity: '+item.count):'This slot is available for gathered items.';
     const lore=item?getItemLore(item.id):null;
@@ -94,7 +94,7 @@ function mountInventory(inventory){
   document.getElementById('bag-hold').addEventListener('click',()=>{const item=slots[selected];if(item)holdSlot(heldIndex===selected?-1:selected);});
   document.addEventListener('held-item-change',render);
   document.addEventListener('quick-slots-change',render);
-  for(const b of document.querySelectorAll('[data-assign-quick]'))b.addEventListener('click',()=>{if(quickSlots.assign(Number(b.dataset.assignQuick),selected,slots)){renderQuick();document.dispatchEvent(new Event('quick-slots-change'));}});
+  for(const b of document.querySelectorAll('[data-assign-quick]'))b.addEventListener('click',()=>{if(quickSlots.assign(Number(b.dataset.assignQuick),selected,slots)){if(heldIndex===selected){returnPocket=-1;setHeld(-1);}else{renderQuick();document.dispatchEvent(new Event('quick-slots-change'));}}});
   function open(){
     if(panel.open||document.getElementById('craft-panel')?.open)return;
     selected=-1;render();panel.showModal();button.setAttribute('aria-expanded','true');
@@ -117,7 +117,7 @@ function mountInventory(inventory){
 }
 
 export const inventory=createInventory();
-let heldIndex=-1;
+let heldIndex=-1,heldItemId=null,returnPocket=-1;
 const quickSlots=createQuickSlots();
 function renderQuick(slots=inventory.snapshot()){
  quickSlots.reconcile(slots);
@@ -127,12 +127,17 @@ function renderQuick(slots=inventory.snapshot()){
   renderItemIcon(button.querySelector('.quick-art'),item?.id);
   updateDurability(button.querySelector('.quick-durability'),item);
   button.querySelector('.quick-count').textContent=item&&item.count>1?String(item.count):'';
-  button.setAttribute('aria-pressed',String(Boolean(ref&&ref.index===heldIndex)));
-  button.setAttribute('aria-label','Quick slot '+(n+1)+': '+(item?item.name:'unassigned; open backpack'));
-  button.title=item?item.name:'Assign an item in the backpack';
+  button.setAttribute('aria-pressed','false');
+  button.classList.toggle('return-pocket',!item&&heldIndex>=0&&n===returnPocket);
+  button.setAttribute('aria-label','Quick slot '+(n+1)+': '+(item?item.name+'; swap into hand':heldIndex>=0?'empty; stow held item':'unassigned; open backpack'));
+  button.title=item?'Swap '+item.name+' into hand':heldIndex>=0?'Stow held item here':'Assign an item in the backpack';
  }
 }
-function activateQuick(n){const ref=quickSlots.get(n,inventory.snapshot());if(ref)holdSlot(heldIndex===ref.index?-1:ref.index);else document.getElementById('bag-toggle').click();}
+function activateQuick(n){
+ const slots=inventory.snapshot(),ref=quickSlots.get(n,slots);
+ if(!ref&&heldIndex<0){if(typeof document!=='undefined')document.getElementById('bag-toggle').click();return;}
+ const next=quickSlots.exchange(n,heldIndex,slots);returnPocket=next>=0?n:-1;setHeld(next);
+}
 export function getHeldSlot(){return heldIndex;}
 function updateDurability(el,item){
  if(!el)return;
@@ -143,18 +148,33 @@ function updateDurability(el,item){
 }
 function renderHeld(slots=inventory.snapshot()){
  const item=slots[heldIndex];
- if(!item)heldIndex=-1;
+ if(!item||item.id!==heldItemId){heldIndex=-1;heldItemId=null;returnPocket=-1;}
+ const active=slots[heldIndex];
  if(typeof document==='undefined')return;
  const slot=document.getElementById('held-item');
- if(slot){const art=slot.querySelector('.held-icon');if(item){renderItemIcon(art,item.id);}else if(art.dataset.iconId!=='__fist'){art.dataset.iconId='__fist';art.replaceChildren();const img=document.createElement('img');img.src='./assets/ui/fist.svg';img.alt='';img.draggable=false;art.append(img);}slot.querySelector('.held-name').textContent=item?.name||'';slot.classList.toggle('is-empty',!item);updateDurability(slot.querySelector('.held-durability'),item);slot.querySelector('.held-condition').textContent=toolMax(item?.id)?item.durability+'/'+toolMax(item.id):'';slot.setAttribute('aria-label',item?'Held item: '+item.name+(toolMax(item.id)?', durability '+item.durability+'/'+toolMax(item.id):'')+'; unequip':'Fist; open inventory');}
+ if(slot){const item=active;const art=slot.querySelector('.held-icon');if(item){renderItemIcon(art,item.id);}else if(art.dataset.iconId!=='__fist'){art.dataset.iconId='__fist';art.replaceChildren();const img=document.createElement('img');img.src='./assets/ui/fist.svg';img.alt='';img.draggable=false;art.append(img);}slot.querySelector('.held-name').textContent=item?.name||'';slot.classList.toggle('is-empty',!item);updateDurability(slot.querySelector('.held-durability'),item);slot.querySelector('.held-condition').textContent=toolMax(item?.id)?item.durability+'/'+toolMax(item.id):'';slot.setAttribute('aria-label',item?'Held item: '+item.name+(toolMax(item.id)?', durability '+item.durability+'/'+toolMax(item.id):'')+'; unequip':'Fist; open inventory');}
 }
-export function holdSlot(index){heldIndex=inventory.snapshot()[index]?index:-1;renderHeld();renderQuick();if(typeof document!=='undefined')document.dispatchEvent(new Event('held-item-change'));}
+function setHeld(index){
+ const slots=inventory.snapshot(),item=slots[index];heldIndex=item?index:-1;heldItemId=item?.id??null;
+ renderHeld(slots);renderQuick(slots);if(typeof document!=='undefined'){document.dispatchEvent(new Event('held-item-change'));document.dispatchEvent(new Event('quick-slots-change'));}
+}
+export function holdSlot(index){
+ const slots=inventory.snapshot(),next=slots[index]?index:-1;
+ if(next===heldIndex)return;
+ const pocket=quickSlots.locate(next,slots);
+ if(pocket>=0){const incoming=quickSlots.exchange(pocket,heldIndex,slots);returnPocket=pocket;setHeld(incoming);return;}
+ if(slots[heldIndex]){
+  const preferred=returnPocket>=0&&!quickSlots.get(returnPocket,slots)?returnPocket:quickSlots.vacant();
+  if(preferred>=0)quickSlots.assign(preferred,heldIndex,slots);
+ }
+ returnPocket=-1;setHeld(next);
+}
 export function holdItem(id){holdSlot(inventory.snapshot().findIndex(i=>i?.id===id));}
 inventory.setSlot(0,{id:'axe',name:ITEM_NAMES.axe,count:1});
 inventory.setSlot(1,{id:'pickaxe',name:ITEM_NAMES.pickaxe,count:1});
 if(typeof document!=='undefined'){
  quickSlots.assign(0,0,inventory.snapshot());quickSlots.assign(1,1,inventory.snapshot());
- inventory.subscribe(slots=>{renderHeld(slots);renderQuick(slots);});mountInventory(inventory);holdSlot(-1);
+ inventory.subscribe(slots=>{renderHeld(slots);renderQuick(slots);});mountInventory(inventory);setHeld(-1);
  document.getElementById('held-item').addEventListener('click',()=>heldIndex>=0?holdSlot(-1):document.getElementById('bag-toggle').click());
  for(const b of document.querySelectorAll('[data-quick]'))b.addEventListener('click',()=>activateQuick(Number(b.dataset.quick)));
  document.addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')||document.getElementById('bag-panel')?.open||document.getElementById('craft-panel')?.open)return;if(/^[1-3]$/.test(e.key)){e.preventDefault();activateQuick(Number(e.key)-1);}else if(e.key==='0'){e.preventDefault();holdSlot(-1);}});
