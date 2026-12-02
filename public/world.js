@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {buildTreeVisuals} from './tree-models.js';
+import {buildBushVisuals} from './bush-models.js';
 const SIZE=36, HALF=SIZE/2, STEP=.5, WATER=-0.75, SEED=9327;
 const BUILD_TILE=1, SPAWN_CLEAR=2.5, SPAWN_X=0, SPAWN_Z=0;
 const PLAYER_SCALE=.64, PLAYER_RADIUS=.19, PLAYER_SPEED=4.3, TREE_LIMIT=18; // 36 x 36 one-unit tiles; construction is not implemented yet.
@@ -69,10 +70,44 @@ const ground=new T.Mesh(groundGeo,new T.MeshStandardMaterial({vertexColors:true,
  const ap=apronGeo.attributes.position,ac=[];
  for(let i=0;i<ap.count;i++){const x=ap.getX(i),z=ap.getZ(i),ex=clamp(x,-HALF,HALF),ez=clamp(z,-HALF,HALF),d=Math.max(Math.abs(x),Math.abs(z))-HALF;
  const y=height(ex,ez)+smooth(0,8,d)*(noise(x*.09,z*.09)-.5)*2-.035;ap.setY(i,y);
- const c=colorAt(ex,ez,y).lerp(new T.Color(0x424c37),smooth(0,7,d));ac.push(c.r,c.g,c.b);}
+ const c=colorAt(ex,ez,y).lerp(new T.Color(0x101619),smooth(0,4,d));ac.push(c.r,c.g,c.b);}
  const ai=apronGeo.index.array,keep=[];for(let i=0;i<ai.length;i+=3){const a=ai[i],b=ai[i+1],c=ai[i+2];const x=(ap.getX(a)+ap.getX(b)+ap.getX(c))/3,z=(ap.getZ(a)+ap.getZ(b)+ap.getZ(c))/3;if(Math.abs(x)>=HALF||Math.abs(z)>=HALF)keep.push(a,b,c)}apronGeo.setIndex(keep);
  apronGeo.setAttribute('color',new T.Float32BufferAttribute(ac,3));apronGeo.computeVertexNormals();
  const apron=new T.Mesh(apronGeo,new T.MeshStandardMaterial({vertexColors:true,roughness:1}));apron.receiveShadow=true;scene.add(apron);
+
+// Dark exterior zone mist, never covering the playable ground itself.
+const EXIT_BAND=1.3;
+function zoneDistance(x,z){return HALF-Math.max(Math.abs(x),Math.abs(z))}
+function makeFogRing(inner,outer,y){
+ const points=[],indices=[];
+ for(const r of [inner,outer])for(const [x,z] of [[-r,-r],[r,-r],[r,r],[-r,r]])points.push(x,y,z);
+ for(let k=0;k<4;k++){const n=(k+1)%4;indices.push(k,k+4,n,n,k+4,n+4)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(indices);return g;
+}
+const fogUniforms=[];
+for(let layer=0;layer<4;layer++){
+ const uniforms={uTime:{value:0},uHalf:{value:HALF},uLayer:{value:layer},uColor:{value:new T.Color(0x090d10)}};
+ const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
+ vertexShader:`varying vec2 vWorld;void main(){vec4 p=modelMatrix*vec4(position,1.0);vWorld=p.xz;gl_Position=projectionMatrix*viewMatrix*p;}`,
+ fragmentShader:`varying vec2 vWorld;uniform float uTime,uHalf,uLayer;uniform vec3 uColor;
+ float hash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1,1)),f.x),f.y);}
+ void main(){float edge=max(abs(vWorld.x),abs(vWorld.y))-uHalf;float drift=n2(vWorld*.45+vec2(uTime*.07,-uTime*.045)+uLayer*4.3);float grain=n2(vWorld*1.3-uTime*.025);float mask=smoothstep(0.0,3.0+uLayer*.6,edge);float alpha=mask*(.58+.25*drift+.09*grain);gl_FragColor=vec4(uColor,alpha);}`});
+ const mesh=new T.Mesh(makeFogRing(HALF,49,.55+layer*.7),mat);mesh.renderOrder=10+layer;scene.add(mesh);fogUniforms.push(uniforms);
+}
+// Dashed exit-zone markers follow the terrain just inside the map.
+const exitVertices=[];
+for(let side=0;side<4;side++){
+ for(let k=0;k<30;k++){
+  const a=-HALF+1+k*34/30,b=a+.67,edge=HALF-.65;
+  const loc=(t,off)=>side===0?[t,-edge+off]:side===1?[edge-off,t]:side===2?[t,edge-off]:[-edge+off,t];
+  const p=[loc(a,0),loc(b,0),loc(b,.10),loc(a,.10)];
+  const vert=i=>{const [x,z]=p[i];return [x,height(x,z)+.055,z]};
+  for(const i of [0,1,2,0,2,3])exitVertices.push(...vert(i));
+ }
+}
+const exitGeo=new T.BufferGeometry();exitGeo.setAttribute('position',new T.Float32BufferAttribute(exitVertices,3));
+const exitMark=new T.Mesh(exitGeo,new T.MeshBasicMaterial({color:0xa3ae85,transparent:true,opacity:.7,side:T.DoubleSide,depthWrite:false}));exitMark.renderOrder=8;scene.add(exitMark);
 
 const waterGeo=new T.PlaneGeometry(8,7,1,1);waterGeo.rotateX(-Math.PI/2);const water=new T.Mesh(waterGeo,new T.MeshStandardMaterial({color:0x354e4b,roughness:.32,metalness:.08,transparent:true,opacity:.89}));water.position.set(13,WATER,-13);water.receiveShadow=true;scene.add(water);
 const dummy=new T.Object3D(),colliders=[];
@@ -142,9 +177,9 @@ for(let i=0;i<65;i++){
  if(i%3===0){rocks.push({x,y:y+s*.24,z,sx:s,sy:s*(.45+rand()*.5),sz:s*.8,ry:rand()*6.28,color:pick([0x777a70,0x8b8c7d,0x646d68,0x9a9587])});if(s>.7)colliders.push({x,z,r:s*.75})}
  else shrubs.push({x,y:y+s*.35,z,sx:s,sy:s*.55,sz:s*.8,ry:rand()*6.28,color:pick(colors)});
 }
-batch(new T.IcosahedronGeometry(1,0),stone,rocks);batch(new T.IcosahedronGeometry(1,1),leaves,shrubs,false);
+batch(new T.IcosahedronGeometry(1,0),stone,rocks);
 // Berry resources use their own seed so existing tree/rock/grass positions stay unchanged.
-const berryBushes=[],berryLeaves=[],berryFruit=[],berryStems=[];
+const berryBushes=[];
 const berryRand=random(SEED+209);
 const BERRY_LIMIT=8;
 for(let q=0;q<4;q++){
@@ -154,53 +189,30 @@ for(let q=0;q<4;q++){
   if(clearing(x,z)<SPAWN_CLEAR+1||road(x,z)<1.2||lake(x,z)<1.4||height(x,z)<WATER+.25)continue;
   if(trunks.some(t=>Math.hypot(t.x-x,t.z-z)<1.65)||[...rocks,...shrubs].some(t=>Math.hypot(t.x-x,t.z-z)<t.sx+.65)||berryBushes.some(t=>Math.hypot(t.x-x,t.z-z)<3.4))continue;
   const y=height(x,z),scale=.82+berryRand()*.28,rotation=berryRand()*Math.PI*2;
-  const node={id:'berry-'+(berryBushes.length+1),type:'berry_bush',x,y,z,scale,ripe:true,quantity:3};
+  const node={id:'berry-'+(berryBushes.length+1),type:'berry_bush',x,y,z,scale,rotation,ripe:true,quantity:3};
   berryBushes.push(node);placed++;
-  // Low multi-stem silhouette, layered foliage, and visible clusters of red berries.
-  for(let j=0;j<5;j++){
-   const a=rotation+j*Math.PI*2/5,dx=Math.cos(a),dz=Math.sin(a);
-   const bx=x+dx*.22*scale,bz=z+dz*.22*scale,by=y+(.35+berryRand()*.09)*scale;
-   berryStems.push({x:x+dx*.10*scale,y:y+.18*scale,z:z+dz*.10*scale,sx:.024*scale,sy:.39*scale,sz:.024*scale,rz:-dx*.35,rx:dz*.35});
-   berryLeaves.push({x:bx,y:by,z:bz,sx:.29*scale,sy:.23*scale,sz:.26*scale,ry:a,color:[0x37572d,0x54763a,0x648446,0x466b34,0x78944c][j]});
-   for(let k=0;k<3;k++){
-    const off=(k-1)*.076*scale,radius=(.055+berryRand()*.017)*scale;
-    berryFruit.push({x:bx+dx*.21*scale-dz*off,y:by+(.10+berryRand()*.07)*scale,z:bz+dz*.21*scale+dx*off,sx:radius,sy:radius,sz:radius,ry:berryRand()*6.28,color:[0x9d2333,0xc13b40,0xe05246][k]});
-   }
-  }
-  berryLeaves.push({x,y:y+.53*scale,z,sx:.27*scale,sy:.19*scale,sz:.27*scale,ry:rotation,color:0x688b41});
+  // Preserve original random stream: five groups of ten draws.
+  for(let k=0;k<50;k++)berryRand();
  }
 }
-// Four silhouettes and muted fruit palettes; the underlying resource ID and yield are unchanged.
-const BERRY_VARIANTS=[
- {name:'compact',wide:.86,high:1.03,leaf:[0x48633a,0x607b45,0x77904f],fruit:[0x9e2938,0xba4149,0xd75952]},
- {name:'spreading',wide:1.22,high:.77,leaf:[0x3c5734,0x527044,0x6b884c],fruit:[0x832438,0xa63346,0xc64b50]},
- {name:'upright',wide:.78,high:1.23,leaf:[0x425b34,0x587343,0x6d8650],fruit:[0x9c3d31,0xbc4c36,0xd86845]},
- {name:'irregular',wide:1.03,high:.94,leaf:[0x394f31,0x526b3b,0x70834a],fruit:[0x672939,0x8e3548,0xb54854]}
-];
-const berryDetail=[];
-for(let i=0;i<berryBushes.length;i++){
- const n=berryBushes[i],v=BERRY_VARIANTS[i%4];n.variant=v.name;
- const angle=hash(i+71,31)*Math.PI*2,dx=Math.cos(angle),dz=Math.sin(angle);
- const transform=(p,k)=>{
-  const offset=v.name==='irregular'?Math.sin(k*1.9+i)*.095*n.scale:0;
-  p.x=n.x+(p.x-n.x)*v.wide+dx*offset;p.z=n.z+(p.z-n.z)*v.wide+dz*offset;
-  p.y=n.y+(p.y-n.y)*v.high;
- };
- for(let k=0;k<5;k++){const p=berryStems[i*5+k];transform(p,k);p.sy*=v.high;}
- for(let k=0;k<6;k++){const p=berryLeaves[i*6+k];transform(p,k);p.sx*=v.wide;p.sz*=v.wide;p.sy*=v.high;
-  if(v.name==='irregular')p.sy*=k%2?.7:1.13;
-  p.color=v.leaf[(i+k)%3];
-  // Extra small, flattened leaf clusters break up the spherical shapes.
-  for(let j=0;j<2;j++){const a=p.ry+j*2.2+i,scale=n.scale;
-   berryDetail.push({x:p.x+Math.cos(a)*p.sx*.72,y:p.y+p.sy*.52,z:p.z+Math.sin(a)*p.sz*.72,sx:.12*scale,sy:.035*scale,sz:.065*scale,ry:a,rx:.38,rz:.25,color:v.leaf[(k+j+1)%3]});
-  }
- }
- for(let k=0;k<15;k++){const p=berryFruit[i*15+k];transform(p,Math.floor(k/3));p.color=v.fruit[k%3];}
-}
-batch(new T.IcosahedronGeometry(1,0),leaves,berryDetail,false);
-batch(new T.CylinderGeometry(.65,1,1,5),bark,berryStems,false);
-batch(new T.IcosahedronGeometry(1,1),leaves,berryLeaves,false);
-batch(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0xffffff,roughness:.55}),berryFruit,false);
+const bushVisual=buildBushVisuals(shrubs,berryBushes,SEED);
+const stemMesh=new T.InstancedMesh(new T.CylinderGeometry(.40,1,1,5),branchMaterial,bushVisual.wood.length);
+bushVisual.wood.forEach((p,i)=>{
+ from.fromArray(p.a);to.fromArray(p.b);axisVec.subVectors(to,from);
+ const length=axisVec.length();dummy.position.copy(from).addScaledVector(axisVec,.5);
+ dummy.quaternion.setFromUnitVectors(upAxis,axisVec.normalize());dummy.scale.set(p.radius,length+.004,p.radius);
+ dummy.updateMatrix();stemMesh.setMatrixAt(i,dummy.matrix);stemMesh.setColorAt(i,new T.Color(p.color));
+});
+stemMesh.receiveShadow=true;stemMesh.computeBoundingSphere();scene.add(stemMesh);
+const bushLeafMesh=new T.InstancedMesh(leafGeo,leafMat,bushVisual.leaves.length);
+bushVisual.leaves.forEach((p,i)=>{
+ dummy.position.fromArray(p.root);axisVec.fromArray(p.dir).normalize();
+ dummy.quaternion.setFromUnitVectors(upAxis,axisVec);dummy.rotateY(p.roll);
+ dummy.scale.set(p.width,p.length,p.width);dummy.updateMatrix();
+ bushLeafMesh.setMatrixAt(i,dummy.matrix);bushLeafMesh.setColorAt(i,new T.Color(p.color));
+});
+bushLeafMesh.receiveShadow=true;bushLeafMesh.computeBoundingSphere();scene.add(bushLeafMesh);
+batch(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0xffffff,roughness:.58}),bushVisual.fruit,false);
 
 const bladeGeo=new T.BufferGeometry();bladeGeo.setAttribute('position',new T.Float32BufferAttribute([-.11,0,0,.11,0,0,.025,.55,.06,0,0,-.11,0,0,.11,.06,.45,.025],3));bladeGeo.computeVertexNormals();
 for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<SPAWN_CLEAR||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.25+rand()*.75;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0x586343,0x414d36,0x697353,0x354733])})}
@@ -241,6 +253,7 @@ const MAP_PIX=base.width, MAP_SCALE=MAP_PIX/SIZE;
 const mapCoord=v=>(v+HALF)*MAP_SCALE;
 for(let z=0;z<MAP_PIX;z++)for(let x=0;x<MAP_PIX;x++){const wx=(x+.5)/MAP_SCALE-HALF,wz=(z+.5)/MAP_SCALE-HALF,y=height(wx,wz);bc.fillStyle=y<WATER?'#48635f':('#'+colorAt(wx,wz,y).getHexString());bc.fillRect(x,z,1,1)}
 bc.fillStyle='#30452d';for(const t of trunks){bc.beginPath();bc.arc(mapCoord(t.x),mapCoord(t.z),1.4,0,Math.PI*2);bc.fill()}
+bc.strokeStyle='#b4bb94';bc.lineWidth=1.5;bc.setLineDash([4,3]);bc.strokeRect(3,3,MAP_PIX-6,MAP_PIX-6);bc.setLineDash([]);
 bc.fillStyle='#cf6561';for(const t of berryBushes){bc.beginPath();bc.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);bc.fill()}
 const info=document.getElementById('info'),clock=new T.Clock(),focus=player.position.clone(),dir=new T.Vector3(),desired=new T.Vector3();
 camera.position.copy(focus).add(offset);camera.lookAt(focus);let lastHUD=0;
@@ -248,7 +261,8 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
  dir.set(right-forward,0,-right-forward);if(dir.lengthSq()){dir.normalize();const dx=dir.x*PLAYER_SPEED*dt,dz=dir.z*PLAYER_SPEED*dt;const p=player.position;if(openAt(p.x+dx,p.z))p.x+=dx;if(openAt(p.x,p.z+dz))p.z+=dz;p.y=height(p.x,p.z);const angle=Math.atan2(dir.x,dir.z);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*15)}
  focus.lerp(player.position,1-Math.exp(-dt*8));desired.copy(focus).add(offset);camera.position.copy(desired);camera.lookAt(focus);
  sun.target.position.set(focus.x,0,focus.z);sun.position.set(focus.x-34,55,focus.z-22);
+ for(const u of fogUniforms)u.uTime.value=clock.elapsedTime;
  renderer.render(scene,camera);
- if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;const p=player.position;ctx.drawImage(base,0,0);ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • 36 × 36 • '+Math.round(p.x)+', '+Math.round(p.z)}
+ if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;const p=player.position;ctx.drawImage(base,0,0);ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=zoneDistance(p.x,p.z)<EXIT_BAND?'Zone boundary — world travel not unlocked':clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • 36 × 36 • '+Math.round(p.x)+', '+Math.round(p.z)}
 }
 frame();
