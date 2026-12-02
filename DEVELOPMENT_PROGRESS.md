@@ -5,12 +5,12 @@
 - Project: Makabayan Survival, original Philippine-inspired semi-realistic dark fantasy survival RPG; isometric, zone-based gameplay inspired by Last Day on Earth and Frostborn, not a copy of their assets.
 - Repository: https://github.com/ermaclorenzo57-lgtm/makabayan-survival-game (production branch: main).
 - Official live game URL (provided by the owner): https://makabayan-survival-game.pages.dev/
-- Latest gameplay version: v0.1.6 — Dark Fantasy Terrain. Gameplay source commit: cacd0e015f1a55f9ffbed5bc0433ed6923e1601f.
-- Source: public/index.html (HTML, HUD, touch controls, pinned Three.js import map); public/world.js (terrain, resources, rendering, movement, collision, minimap). Static Cloudflare Pages hosting; no backend or build dependencies yet.
-- Current design baseline: 36 x 36 one-unit tiles; 18 scattered trees (four visual variants), eight scattered berry bushes (four variants, provisional yield three each), small spawn clearing, pond, paths, rocks, shrubs, grasses, dark moss/soil, subtle fog and nonblocking ground litter. Player scale 0.64, radius 0.19, speed 4.3, default orthographic half-height 10.5. Do not revert to earlier map sizes or tree densities from the historical notes.
+- Latest gameplay version: v0.1.7 — Twisted Dark Fantasy Trees. Gameplay source commit: 2e249bace162fce6071ee5ac43a4f4aa2bdd3300.
+- Source: public/index.html (HTML, HUD, touch controls, pinned Three.js import map); public/world.js (terrain, resources, rendering, movement, collision, minimap); public/tree-models.js (seeded procedural tree geometry data). Static Cloudflare Pages hosting; no backend or build dependencies yet.
+- Current design baseline: 36 x 36 one-unit tiles; 18 scattered trees (five branching variants, including four leafless deadwood trees; no spherical canopies), eight scattered berry bushes (four variants, provisional yield three each), small spawn clearing, pond, paths, rocks, shrubs, grasses, dark moss/soil, subtle fog and nonblocking ground litter. Player scale 0.64, radius 0.19, speed 4.3, default orthographic half-height 10.5. Do not revert to earlier map sizes or tree densities from the historical notes.
 - Prioritize open buildable-looking space, natural variation, tile-relative proportions, resource readability and mobile browser performance.
 - Completed features are prototype-level. Harvesting, inventory, crafting, building, animated character, multiplayer, persistence and zone travel are not implemented.
-- Validation: code syntax and earlier placement checks passed. The owner's deployment URL is recorded, but live WebGL rendering, device FPS and actual deployed commit have not been independently verified.
+- Validation: code syntax, deterministic tree generation and exact resource-coordinate preservation checks passed. The owner's deployment URL is recorded, but live WebGL rendering, device FPS and actual deployed commit have not been independently verified.
 
 ## Mandatory handoff workflow for future development sessions
 
@@ -94,6 +94,16 @@ Status: committed on main; live browser acceptance pending.
 - Added nonblocking instanced gravel and fallen leaf litter using an independent random seed. Terrain height, resource placement, player scale, existing 18 trees and 8 berry bushes unchanged.
 - JavaScript syntax parsed successfully; actual browser appearance, contrast, FPS and mobile acceptance remain untested.
 - Cloudflare configuration unchanged.
+
+## v0.1.7 — Twisted Dark Fantasy Trees (2026-12-02)
+Status: committed on main; live browser acceptance pending.
+
+- Replaced all spherical tree crowns and simplified trunk geometry with original seeded tree models: gnarled oak (4), skeletal deadwood (4), crooked ash (4), thornwood (3), withered spire (3).
+- Bent segmented trunks, exposed roots, tapered branches, recursive forks, fine twigs, charcoal bark and individual pointed, creased leaves. Deadwood has no leaves; other types differ in branch spread, lean and foliage density.
+- New public/tree-models.js produces deterministic geometry descriptors without external libraries. public/world.js renders six tapered-cylinder instance groups and an individual leaf instance batch.
+- Tests: both JS modules parsed; 18 trees, 5,654 wood segments, 9,603 leaves, four completely bare trees, all generated transforms finite. Exact coordinates of trees, rocks, shrubs, berry bushes and collision centers preserved from v0.1.6. Existing 36 x 36 map, eight berry bushes and player scale unchanged.
+- Limitations: procedural low-poly models, no live WebGL screenshots or mobile FPS measurements; increased geometry and shadow cost may need tuning. No changes to harvesting or collision behavior. Next: review deployed silhouettes, leaf readability and mobile performance, then resource gathering.
+- Cloudflare configuration unchanged. Changed files: public/tree-models.js, public/world.js, DEVELOPMENT_PROGRESS.md.
 
 ## Deploy
 Cloudflare Pages > import existing Git repository > makabayan-survival-game.
