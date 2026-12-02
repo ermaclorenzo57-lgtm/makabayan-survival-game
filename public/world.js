@@ -95,6 +95,37 @@ for(let i=0;i<65;i++){
  else shrubs.push({x,y:y+s*.35,z,sx:s,sy:s*.55,sz:s*.8,ry:rand()*6.28,color:pick(colors)});
 }
 batch(new T.IcosahedronGeometry(1,0),stone,rocks);batch(new T.IcosahedronGeometry(1,1),leaves,shrubs,false);
+// Berry resources use their own seed so existing tree/rock/grass positions stay unchanged.
+const berryBushes=[],berryLeaves=[],berryFruit=[],berryStems=[];
+const berryRand=random(SEED+209);
+const BERRY_LIMIT=8;
+for(let q=0;q<4;q++){
+ let placed=0;
+ for(let attempt=0;attempt<240&&placed<BERRY_LIMIT/4;attempt++){
+  const x=(q&1?1:-1)*(1+berryRand()*(HALF-2.2)),z=(q&2?1:-1)*(1+berryRand()*(HALF-2.2));
+  if(clearing(x,z)<SPAWN_CLEAR+1||road(x,z)<1.2||lake(x,z)<1.4||height(x,z)<WATER+.25)continue;
+  if(trunks.some(t=>Math.hypot(t.x-x,t.z-z)<1.65)||[...rocks,...shrubs].some(t=>Math.hypot(t.x-x,t.z-z)<t.sx+.65)||berryBushes.some(t=>Math.hypot(t.x-x,t.z-z)<3.4))continue;
+  const y=height(x,z),scale=.82+berryRand()*.28,rotation=berryRand()*Math.PI*2;
+  const node={id:'berry-'+(berryBushes.length+1),type:'berry_bush',x,y,z,scale,ripe:true,quantity:3};
+  berryBushes.push(node);placed++;
+  // Low multi-stem silhouette, layered foliage, and visible clusters of red berries.
+  for(let j=0;j<5;j++){
+   const a=rotation+j*Math.PI*2/5,dx=Math.cos(a),dz=Math.sin(a);
+   const bx=x+dx*.22*scale,bz=z+dz*.22*scale,by=y+(.35+berryRand()*.09)*scale;
+   berryStems.push({x:x+dx*.10*scale,y:y+.18*scale,z:z+dz*.10*scale,sx:.024*scale,sy:.39*scale,sz:.024*scale,rz:-dx*.35,rx:dz*.35});
+   berryLeaves.push({x:bx,y:by,z:bz,sx:.29*scale,sy:.23*scale,sz:.26*scale,ry:a,color:[0x37572d,0x54763a,0x648446,0x466b34,0x78944c][j]});
+   for(let k=0;k<3;k++){
+    const off=(k-1)*.076*scale,radius=(.055+berryRand()*.017)*scale;
+    berryFruit.push({x:bx+dx*.21*scale-dz*off,y:by+(.10+berryRand()*.07)*scale,z:bz+dz*.21*scale+dx*off,sx:radius,sy:radius,sz:radius,ry:berryRand()*6.28,color:[0x9d2333,0xc13b40,0xe05246][k]});
+   }
+  }
+  berryLeaves.push({x,y:y+.53*scale,z,sx:.27*scale,sy:.19*scale,sz:.27*scale,ry:rotation,color:0x688b41});
+ }
+}
+batch(new T.CylinderGeometry(.65,1,1,5),bark,berryStems,false);
+batch(new T.IcosahedronGeometry(1,1),leaves,berryLeaves,false);
+batch(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0xffffff,roughness:.55}),berryFruit,false);
+
 const bladeGeo=new T.BufferGeometry();bladeGeo.setAttribute('position',new T.Float32BufferAttribute([-.11,0,0,.11,0,0,.025,.55,.06,0,0,-.11,0,0,.11,.06,.45,.025],3));bladeGeo.computeVertexNormals();
 for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<SPAWN_CLEAR||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.25+rand()*.75;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0x70864b,0x60743c,0x879759,0x4f683a])})}
 batch(bladeGeo,new T.MeshStandardMaterial({color:0xffffff,side:T.DoubleSide,roughness:1}),grass,false);
@@ -123,6 +154,7 @@ const MAP_PIX=base.width, MAP_SCALE=MAP_PIX/SIZE;
 const mapCoord=v=>(v+HALF)*MAP_SCALE;
 for(let z=0;z<MAP_PIX;z++)for(let x=0;x<MAP_PIX;x++){const wx=(x+.5)/MAP_SCALE-HALF,wz=(z+.5)/MAP_SCALE-HALF,y=height(wx,wz);bc.fillStyle=y<WATER?'#518a83':('#'+colorAt(wx,wz,y).getHexString());bc.fillRect(x,z,1,1)}
 bc.fillStyle='#30452d';for(const t of trunks){bc.beginPath();bc.arc(mapCoord(t.x),mapCoord(t.z),1.4,0,Math.PI*2);bc.fill()}
+bc.fillStyle='#cf6561';for(const t of berryBushes){bc.beginPath();bc.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);bc.fill()}
 const info=document.getElementById('info'),clock=new T.Clock(),focus=player.position.clone(),dir=new T.Vector3(),desired=new T.Vector3();
 camera.position.copy(focus).add(offset);camera.lookAt(focus);let lastHUD=0;
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);const right=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
