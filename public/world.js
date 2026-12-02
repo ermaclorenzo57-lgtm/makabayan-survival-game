@@ -3,7 +3,7 @@ import {buildTreeVisuals,treeDimensions} from './tree-models.js';
 import {buildBushVisuals} from './bush-models.js';
 import {inventory} from './inventory.js';
 import {nearestResource,harvestResource,resourceRule,findGatherPath,assignSizeTiers} from './gathering.js';
-import {holdItem} from './inventory.js';
+import {holdSlot,getHeldSlot} from './inventory.js';
 import {ITEM_NAMES} from './item-icons.js';
 import {worldTime,lightingAt} from './day-night.js';
 const SIZE=36, HALF=SIZE/2, STEP=.5, WATER=-0.75, SEED=9327;
@@ -397,9 +397,10 @@ document.getElementById('plus').onclick=()=>adjust(-2);document.getElementById('
 renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();adjust(Math.sign(e.deltaY)*1.4)},{passive:false});
 document.getElementById('quality').onclick=()=>{high=!high;renderer.shadowMap.enabled=high;renderer.setPixelRatio(high?Math.min(devicePixelRatio,1.5):1);renderer.setSize(innerWidth,innerHeight);ground.material.needsUpdate=true;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});document.getElementById('quality').textContent='Quality: '+(high?'High':'Low')};
 const keys=new Set();
+const modalOpen=()=>Boolean(document.getElementById('bag-panel')?.open||document.getElementById('craft-panel')?.open);
 const allowed=['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'];
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(allowed.includes(k)&&!document.getElementById('bag-panel')?.open){e.preventDefault();keys.add(k)}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
-document.addEventListener('inventory-open',()=>keys.clear());
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(allowed.includes(k)&&!modalOpen()){e.preventDefault();keys.add(k)}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
+document.addEventListener('inventory-open',()=>keys.clear());document.addEventListener('crafting-open',()=>keys.clear());
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(k)});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>keys.delete(k))});
 function openAt(x,z){return Math.abs(x)<=HALF-PLAYER_RADIUS&&Math.abs(z)<=HALF-PLAYER_RADIUS&&height(x,z)>WATER+.13&&!colliders.some(c=>(!c.node||c.node.ripe)&&(x-c.x)**2+(z-c.z)**2<(c.r+PLAYER_RADIUS)**2)}
 const map=document.getElementById('map'),ctx=map.getContext('2d'),base=document.createElement('canvas');base.width=base.height=160;const bc=base.getContext('2d');
@@ -414,19 +415,19 @@ const gatherLabel=gatherButton.querySelector('span');
 function message(s){gatherToast.textContent=s;gatherToast.hidden=false;toastUntil=performance.now()+2000;}
 function setAuto(value){auto=value;path=[];autoButton.setAttribute('aria-pressed',String(auto));autoButton.querySelector('span').textContent=auto?'AUTO ON':'AUTO';}
 autoButton.addEventListener('click',()=>{keys.clear();setAuto(!auto);});
-document.addEventListener('inventory-open',()=>setAuto(false));
+document.addEventListener('inventory-open',()=>setAuto(false));document.addEventListener('crafting-open',()=>setAuto(false));
 function updateGather(){
  const near=nearestResource(resources,player.position),rule=near&&resourceRule(near);
  gatherButton.hidden=!near;gatherButton.disabled=!near;
  if(rule){gatherLabel.textContent=rule.label+(near.sizeTier?' '+near.sizeTier+' '+(near.type==='tree'?'tree':'boulder'):'')+(rule.hits>1?' '+(near.hits||0)+'/'+rule.hits:'');gatherButton.setAttribute('aria-label',rule.label+' nearby resource');}
 }
 function pickup(){
- if(document.getElementById('bag-panel')?.open)return;
+ if(modalOpen())return;
  const now=performance.now();if(now-lastHarvest<650)return;
- const result=harvestResource(resources,player.position,inventory);
+ const result=harvestResource(resources,player.position,inventory,1.45,getHeldSlot());
  if(result.status==='out_of_range')return;
  lastHarvest=now;
- if(result.rule.tool&&result.status!=='missing_tool')holdItem(result.rule.tool);
+ if(result.tool){if(result.tool.broken){holdSlot(-1);setAuto(false);}else holdSlot(result.tool.index);}
  if(result.status==='picked'){
   const hiddenMatrix=new T.Matrix4().makeScale(0,0,0);
   if(result.node.type==='berry_bush'){
@@ -440,12 +441,12 @@ function pickup(){
   path=[];
  }
  if(result.status==='full'||result.status==='missing_tool')setAuto(false);
- message(result.status==='full'?'Not enough inventory space':result.status==='missing_tool'?'Need '+(ITEM_NAMES[result.rule.tool]||result.rule.tool):result.status==='working'?result.rule.label+' '+result.hits+'/'+result.rule.hits:'+'+result.count+' '+result.rule.name);
+ message((result.status==='full'?'Not enough inventory space':result.status==='missing_tool'?'Need '+(ITEM_NAMES[result.rule.tool]||result.rule.tool):result.status==='working'?result.rule.label+' '+result.hits+'/'+result.rule.hits:'+'+result.count+' '+result.rule.name)+(result.tool?.broken?' • '+ITEM_NAMES[result.rule.tool]+' broke':''));
  updateGather();
 }
 function autoStep(dt){
  if(!auto)return;
- if(keys.size||document.getElementById('bag-panel')?.open){setAuto(false);return;}
+ if(keys.size||modalOpen()){setAuto(false);return;}
  const p=player.position;
  if(nearestResource(resources,p)){path=[];pickup();return;}
  if(!path.length){path=findGatherPath(p,resources,openAt,HALF);if(!path||!path.length){setAuto(false);message(resources.some(n=>n.ripe)?'No reachable resources':'All resources gathered');return;}}
@@ -457,7 +458,7 @@ function autoStep(dt){
  const angle=Math.atan2(dx,dz);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*15);
 }
 gatherButton.addEventListener('click',()=>{setAuto(false);pickup();});
-addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||document.getElementById('bag-panel')?.open)return;if(e.key.toLowerCase()==='e'){e.preventDefault();setAuto(false);pickup();}if(e.key.toLowerCase()==='g'){e.preventDefault();keys.clear();setAuto(!auto);}});
+addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||modalOpen())return;if(e.key.toLowerCase()==='e'){e.preventDefault();setAuto(false);pickup();}if(e.key.toLowerCase()==='g'){e.preventDefault();keys.clear();setAuto(!auto);}});
 addEventListener('blur',()=>setAuto(false));
 updateGather();
 const info=document.getElementById('info'),clock=new T.Clock(),focus=player.position.clone(),dir=new T.Vector3(),desired=new T.Vector3();

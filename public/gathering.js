@@ -24,16 +24,18 @@ export function nearestResource(nodes,position,radius=1.45){
  for(const n of nodes){if(!n.ripe||n.quantity<1||!RESOURCE_RULES[n.type])continue;const d=(n.x-position.x)**2+(n.z-position.z)**2;if(d<=best){best=d;nearest=n;}}
  return nearest;
 }
-export function harvestResource(nodes,position,inventory,radius=1.45){
+export function harvestResource(nodes,position,inventory,radius=1.45,preferredSlot=-1){
  const node=nearestResource(nodes,position,radius);
  if(!node)return {status:'out_of_range'};
- const rule=resourceRule(node);
- if(rule.tool&&!inventory.snapshot().some(item=>item?.id===rule.tool))return {status:'missing_tool',node,rule};
- if((node.hits||0)+1<rule.hits){node.hits=(node.hits||0)+1;return {status:'working',node,rule,hits:node.hits};}
- const count=node.quantity;
- if(!inventory.addItem({id:rule.id,name:rule.name,count},20))return {status:'full',node,rule};
- node.hits=rule.hits;node.ripe=false;node.quantity=0;
- return {status:'picked',node,rule,count};
+ const rule=resourceRule(node),hits=(node.hits||0)+1,finished=hits>=rule.hits,count=node.quantity;
+ const reward=finished?{id:rule.id,name:rule.name,count}:null;
+ let tool=null;
+ if(rule.tool){tool=inventory.useTool(rule.tool,reward,preferredSlot);if(tool.status!=='used')return {status:tool.status,node,rule};}
+ else if(reward&&!inventory.addItem(reward,20))return {status:'full',node,rule};
+ node.hits=hits;
+ if(!finished)return {status:'working',node,rule,hits,tool};
+ node.ripe=false;node.quantity=0;
+ return {status:'picked',node,rule,count,tool};
 }
 export function findGatherPath(position,nodes,openAt,half=18,step=.5,radius=1.45){
  const live=nodes.filter(n=>n.ripe&&n.quantity>0);

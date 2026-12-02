@@ -13,12 +13,12 @@ export const ITEM_LORE=Object.freeze({
   "axe": {
     "category": "Gathering tool",
     "description": "Carved from the last timber of a forgotten village. Every fallen tree buys another night beneath a roof, but the woodland never forgets what is taken.",
-    "use": "Used to chop trees."
+    "use": "Used to chop trees. Loses durability on each successful chop; craft a replacement when it breaks."
   },
   "pickaxe": {
     "category": "Gathering tool",
     "description": "A crude wooden relic of those who once sought shelter beneath the hills. The earth answers each strike with an echo that seems to come from somewhere deeper.",
-    "use": "Used to mine boulders."
+    "use": "Used to mine boulders. Loses durability on each successful mining hit; craft a replacement when it breaks."
   },
   "wood": {
     "category": "Resource",
