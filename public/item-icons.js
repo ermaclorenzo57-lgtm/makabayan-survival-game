@@ -4,9 +4,10 @@ export const ITEM_ICONS=Object.freeze({
   "pickaxe": "./assets/items/pickaxe.svg",
   "wood": "./assets/items/wood.svg",
   "stone": "./assets/items/stone.svg",
+  "rock": "./assets/items/rock.svg",
   "berries": "./assets/items/berries.svg"
 });
-export const ITEM_NAMES=Object.freeze({axe:'Wooden Axe',pickaxe:'Wooden Pickaxe',wood:'Wood',stone:'Stone',berries:'Berries'});
+export const ITEM_NAMES=Object.freeze({axe:'Wooden Axe',pickaxe:'Wooden Pickaxe',wood:'Wood',stone:'Stone',rock:'Rock',berries:'Berries'});
 export function renderItemIcon(element,id){
  const src=Object.hasOwn(ITEM_ICONS,id)?ITEM_ICONS[id]:null;
  if(element.dataset.iconId===String(id||''))return;

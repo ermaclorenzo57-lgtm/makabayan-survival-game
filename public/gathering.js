@@ -18,7 +18,7 @@ export function gatherBerry(nodes,position,inventory,radius=1.45){
   return {status:'picked',node,count};
 }
 
-export const RESOURCE_RULES={"tree":{"label":"Chop","id":"wood","name":"Wood","tool":"axe","hits":3},"stone":{"label":"Mine","id":"stone","name":"Stone","tool":"pickaxe","hits":3},"berry_bush":{"label":"Gather","id":"berries","name":"Berries","tool":null,"hits":1}};
+export const RESOURCE_RULES={"tree":{"label":"Chop","id":"wood","name":"Wood","tool":"axe","hits":3},"stone":{"label":"Pick up Stone","id":"stone","name":"Stone","tool":null,"hits":1},"berry_bush":{"label":"Gather","id":"berries","name":"Berries","tool":null,"hits":1},"boulder":{"label":"Mine","id":"rock","name":"Rock","tool":"pickaxe","hits":3},"loose_log":{"label":"Pick up Log","id":"wood","name":"Wood","tool":null,"hits":1}};
 export function nearestResource(nodes,position,radius=1.45){
  let nearest=null,best=radius*radius;
  for(const n of nodes){if(!n.ripe||n.quantity<1||!RESOURCE_RULES[n.type])continue;const d=(n.x-position.x)**2+(n.z-position.z)**2;if(d<=best){best=d;nearest=n;}}
@@ -27,7 +27,7 @@ export function nearestResource(nodes,position,radius=1.45){
 export function harvestResource(nodes,position,inventory,radius=1.45){
  const node=nearestResource(nodes,position,radius);
  if(!node)return {status:'out_of_range'};
- const rule=RESOURCE_RULES[node.type];
+ const rule=resourceRule(node);
  if(rule.tool&&!inventory.snapshot().some(item=>item?.id===rule.tool))return {status:'missing_tool',node,rule};
  if((node.hits||0)+1<rule.hits){node.hits=(node.hits||0)+1;return {status:'working',node,rule,hits:node.hits};}
  const count=node.quantity;
@@ -59,3 +59,10 @@ export function findGatherPath(position,nodes,openAt,half=18,step=.5,radius=1.45
  }
  return null;
 }
+
+export function assignSizeTiers(nodes,dimension){
+ const ordered=[...nodes].sort((a,b)=>a[dimension]-b[dimension]);
+ ordered.forEach((node,i)=>{const tier=Math.min(2,Math.floor(i*3/ordered.length));node.sizeTier=['small','medium','large'][tier];node.quantity=3+tier;node.requiredHits=3+tier;});
+ return nodes;
+}
+export function resourceRule(node){const base=RESOURCE_RULES[node.type];return base?{...base,hits:node.requiredHits||base.hits}:null;}
