@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Makabayan Survival | Woodland</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1f2924;color:#f0eadb;font:14px system-ui,sans-serif}canvas{display:block;touch-action:none}#hud{position:absolute;top:16px;left:16px;pointer-events:none;text-shadow:0 2px 4px #000}h1{margin:0;font:700 20px Georgia,serif;letter-spacing:2px}small{color:#c7d3bd;letter-spacing:1px}#info{margin-top:12px;line-height:1.6}#settings{position:absolute;right:12px;top:12px;display:flex;gap:6px}button{background:#252f28e6;color:#eee6d8;border:1px solid #9da48d80;border-radius:7px;padding:10px;cursor:pointer;font:inherit;touch-action:none}button:active{background:#63734f}#map{position:absolute;right:12px;top:64px;width:124px;height:124px;border:2px solid #c9c5aa;border-radius:50%;box-shadow:0 4px 15px #0007;pointer-events:none}#hint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#18231cd9;padding:8px 14px;border-radius:8px;white-space:nowrap;font-size:12px;pointer-events:none}#pad{display:none;position:absolute;bottom:max(34px,env(safe-area-inset-bottom));left:20px;width:144px;height:144px;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px)}#pad button{padding:0;font-size:22px;user-select:none}#err{position:absolute;inset:30% 10% auto;display:none;background:#202822;padding:20px;border:1px solid #e7b98b;border-radius:8px}@media(pointer:coarse){#pad{display:grid}#hint{bottom:6px;font-size:10px}#map{width:94px;height:94px}h1{font-size:16px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="hud"><h1>MAKABAYAN</h1><small>SURVIVAL • WOODLAND / 0.1</small><div id="info">Loading terrain…</div></div>
+<div id="settings"><button id="quality">Quality: High</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div>
+<canvas id="map" width="160" height="160" aria-label="Woodland minimap"></canvas>
+<div id="pad"><span></span><button data-key="w" aria-label="Move up">↑</button><span></span><button data-key="a" aria-label="Move left">←</button><span></span><button data-key="d" aria-label="Move right">→</button><span></span><button data-key="s" aria-label="Move down">↓</button></div>
+<div id="hint">WASD / arrows • Wheel / + − zoom • Explore the woodland</div><div id="err" role="alert"></div>
+<script type="module">
+import('./world.js').catch(e=>{const el=document.getElementById('err');el.style.display='block';el.textContent='Unable to load the 3D world. Check WebGL 2 support and internet connection, then reload. '+e.message;});
+</script>
+</body></html>
