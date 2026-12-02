@@ -6,41 +6,60 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1f2924;color:#f0eadb;font:14px system-ui,sans-serif}canvas{display:block;touch-action:none}#hud{position:absolute;top:16px;left:16px;pointer-events:none;text-shadow:0 2px 4px #000}h1{margin:0;font:700 20px Georgia,serif;letter-spacing:2px}small{color:#c7d3bd;letter-spacing:1px}#info{margin-top:12px;line-height:1.6}#settings{position:absolute;right:12px;top:12px;display:flex;gap:6px}button{background:#252f28e6;color:#eee6d8;border:1px solid #9da48d80;border-radius:7px;padding:10px;cursor:pointer;font:inherit;touch-action:none}button:active{background:#63734f}#map{position:absolute;right:12px;top:64px;width:124px;height:124px;border:2px solid #c9c5aa;border-radius:12px;box-shadow:0 4px 15px #0007;pointer-events:none}#hint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#18231cd9;padding:8px 14px;border-radius:8px;white-space:nowrap;font-size:12px;pointer-events:none}#pad{display:none;position:absolute;bottom:max(34px,env(safe-area-inset-bottom));left:20px;width:144px;height:144px;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px)}#pad button{padding:0;font-size:22px;user-select:none}#err{position:absolute;inset:30% 10% auto;display:none;background:#202822;padding:20px;border:1px solid #e7b98b;border-radius:8px}@media(pointer:coarse){#pad{display:grid}#hint{bottom:6px;font-size:10px}#map{width:94px;height:94px}h1{font-size:16px}}
 
-/* Backpack is anchored immediately below the existing minimap. */
-#bag{position:absolute;right:12px;top:196px;width:184px;max-width:calc(100vw - 24px);display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:3;pointer-events:none}
-#bag-toggle{display:flex;align-items:center;gap:8px;justify-content:space-between;min-width:124px;min-height:42px;padding:7px 10px;background:linear-gradient(#343a30,#20261f);border:1px solid #82785c;border-radius:7px;box-shadow:0 3px 10px #0009;pointer-events:auto}
-#bag-toggle svg{width:21px;height:23px;flex:none;color:#c4b28c}
-#bag-toggle:focus-visible{outline:2px solid #dbc694;outline-offset:2px}
-#bag-count{font-size:11px;color:#c8c0ac;font-variant-numeric:tabular-nums}
-#bag-panel{width:100%;padding:8px;background:#181d19f5;border:1px solid #82785c;border-radius:8px;box-shadow:0 4px 16px #0009;pointer-events:auto;max-height:max(0px,calc(100dvh - 260px));overflow:auto;overscroll-behavior:contain}
-#bag-panel[hidden]{display:none}
-.bag-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;font:600 12px Georgia,serif;letter-spacing:1px;color:#ddd0b4}
-.bag-heading small{font:10px system-ui,sans-serif;letter-spacing:0;color:#a9a393}
-#bag-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.bag-slot{aspect-ratio:1;position:relative;min-width:0;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#30362d,#242922);border:1px solid #68654f;border-radius:4px;box-shadow:inset 0 1px 5px #0006;color:#d9d0b9}
-.slot-number{position:absolute;top:2px;left:4px;font-size:9px;color:#a39e87}
-.slot-name{max-width:100%;padding:10px 2px 6px;font-size:9px;text-align:center;overflow-wrap:anywhere;line-height:1.1}
-.slot-quantity{position:absolute;bottom:2px;right:3px;font-size:10px;font-weight:bold}
-.bag-slot.occupied{border-color:#b5a071}
-@media(pointer:coarse){#bag{top:166px;width:168px}#bag-toggle{min-width:94px;min-height:44px}#bag-panel{max-height:max(0px,calc(100dvh - 232px))}}
-@media(max-height:430px){#bag{width:152px}#bag-panel{position:absolute;right:calc(100% + 6px);top:0;width:148px;max-height:calc(100dvh - 72px);transform:translateY(calc(-100% + 46px))}}
+
+/* Backpack HUD icon and dedicated inventory screen. */
+#bag{position:absolute;right:12px;top:196px;width:124px;display:flex;justify-content:center;z-index:3;pointer-events:none}
+#bag-toggle{display:grid;place-items:center;width:54px;height:54px;padding:8px;background:linear-gradient(145deg,#414438,#20251f);border:1px solid #9a8965;border-radius:9px;box-shadow:0 3px 10px #0009;pointer-events:auto}
+#bag-toggle svg{width:30px;height:32px;color:#d3be96}
+#bag-toggle:focus-visible,#bag-panel button:focus-visible{outline:2px solid #e5ce9c;outline-offset:2px}
+#bag-panel{position:fixed;inset:0;margin:auto;width:min(920px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);padding:0;overflow:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at 70% 10%,#35392f,#1b211d 75%);color:#e6decd;border:1px solid #8e8162;border-radius:12px;box-shadow:0 20px 90px #000b,inset 0 0 0 3px #151b17}
+#bag-panel::backdrop{background:#090d0bbd}
+#bag-panel:not([open]){display:none}
+.bag-header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid #74694f;background:#242a23}
+.bag-header h2{margin:0;font:600 clamp(20px,3vw,30px) Georgia,serif;letter-spacing:2px;color:#e8d7b3}
+.bag-kicker{font-size:10px;letter-spacing:2px;color:#b8ac90;margin-bottom:5px}
+#bag-close{width:44px;height:44px;padding:0;font-size:26px;background:#34382e;border-color:#8e8162}
+.bag-content{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;padding:24px}
+.bag-section-title{margin:0 0 12px;font:600 15px Georgia,serif;letter-spacing:1px;color:#d8c7a4}
+#bag-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.bag-slot{aspect-ratio:1;position:relative;min-width:0;min-height:0;display:grid;place-items:center;overflow:hidden;padding:5px;background:linear-gradient(145deg,#343a31,#1b221c);border:1px solid #68654f;border-radius:5px;box-shadow:inset 0 2px 8px #0007;color:#d9d0b9;touch-action:manipulation}
+.bag-slot:hover{border-color:#a69772}
+.bag-slot[aria-pressed=true]{border-color:#e3c88f;box-shadow:inset 0 0 0 1px #e3c88f}
+.slot-name{max-width:100%;font-size:clamp(10px,1.6vw,15px);text-align:center;overflow-wrap:anywhere;line-height:1.2}
+.slot-quantity{position:absolute;bottom:5px;right:7px;font-size:13px;font-weight:bold}
+.bag-slot.occupied{background:linear-gradient(145deg,#41483a,#252c23)}
+.bag-details{min-width:0;padding:18px;border:1px solid #625b48;border-radius:7px;background:#141b16a0;display:flex;flex-direction:column;align-items:center;text-align:center;justify-content:center;gap:12px}
+.bag-detail-mark{width:76px;height:76px;border:1px solid #68614d;border-radius:50%;display:grid;place-items:center;color:#a99b7e;background:#242c23}
+.bag-detail-mark svg{width:40px;height:40px}
+#bag-item-title{margin:0;font:600 21px Georgia,serif;color:#e0cfac;overflow-wrap:anywhere}
+#bag-item-info{margin:0;color:#b9b7a7;line-height:1.5;overflow-wrap:anywhere}
+.bag-footer{padding:12px 24px;border-top:1px solid #615a45;color:#b0ad9c;font-size:12px}
+@media(pointer:coarse){#bag{top:166px;width:94px}#bag-toggle{width:48px;height:48px}}
+@media(max-width:600px) and (orientation:portrait){#bag-panel{width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}.bag-content{grid-template-columns:1fr;gap:14px;padding:15px}.bag-header{padding:12px 15px}.bag-details{min-height:120px;padding:12px;gap:6px}.bag-detail-mark{display:none}.bag-footer{padding:10px 15px}}
+@media(max-height:550px) and (orientation:landscape){#bag-panel{width:min(820px,calc(100vw - 20px));max-height:calc(100dvh - 16px)}.bag-header{padding:7px 16px}.bag-header h2{font-size:20px}.bag-kicker{display:none}.bag-content{grid-template-columns:minmax(0,min(46vw,calc(100dvh - 145px))) minmax(0,1fr);gap:16px;padding:10px 16px}.bag-section-title{font-size:12px;margin-bottom:6px}#bag-grid{gap:4px}.bag-footer{padding:7px 16px}.bag-detail-mark{width:48px;height:48px}.bag-detail-mark svg{width:25px;height:25px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head>
 <body>
-<div id="hud"><h1>MAKABAYAN</h1><small>SURVIVAL • WOODLAND / 0.1.11</small><div id="info">Loading terrain…</div></div>
+<div id="hud"><h1>MAKABAYAN</h1><small>SURVIVAL • WOODLAND / 0.1.12</small><div id="info">Loading terrain…</div></div>
 <div id="settings"><button id="quality">Quality: High</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div>
 <canvas id="map" width="160" height="160" aria-label="Woodland minimap"></canvas>
 <aside id="bag" aria-label="Backpack">
-  <button id="bag-toggle" type="button" aria-expanded="false" aria-controls="bag-panel" title="Open or close backpack (B)">
+  <button id="bag-toggle" type="button" aria-expanded="false" aria-controls="bag-panel" aria-haspopup="dialog" aria-label="Open inventory" title="Inventory (B)">
     <svg viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M8 5V3c0-2 8-2 8 0v2M5 8c0-3 3-4 7-4s7 1 7 4v13c0 2-2 3-4 3H9c-2 0-4-1-4-3zM5 11h14M9 11v4m6-4v4M8 17h8v4H8zM5 13H3v7h2m14-7h2v7h-2"/></svg>
-    <span>Bag</span><span id="bag-count" aria-live="polite">0 / 16</span>
   </button>
-  <section id="bag-panel" hidden aria-label="Inventory slots">
-    <div class="bag-heading">INVENTORY <small>16 slots</small></div>
-    <div id="bag-grid" role="list" aria-label="Backpack contents"></div>
-  </section>
 </aside>
+<dialog id="bag-panel" aria-labelledby="bag-title">
+  <header class="bag-header"><div><div class="bag-kicker">MAKABAYAN • PERSONAL STORAGE</div><h2 id="bag-title">Inventory</h2></div><button id="bag-close" type="button" aria-label="Close inventory" autofocus>×</button></header>
+  <div class="bag-content">
+    <section aria-labelledby="bag-storage-title"><h3 id="bag-storage-title" class="bag-section-title">Backpack</h3><div id="bag-grid" role="group" aria-label="Sixteen backpack slots"></div></section>
+    <section class="bag-details" aria-label="Selected item" aria-live="polite">
+      <div class="bag-detail-mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M20 5 35 13v15L20 36 5 28V13zM5 13l15 9 15-9M20 22v14M12 9l15 9"/></svg></div>
+      <h3 id="bag-item-title">No item selected</h3><p id="bag-item-info">Select a backpack slot to inspect its contents.</p>
+    </section>
+  </div>
+  <footer class="bag-footer">B / Esc to close • Select a slot to inspect</footer>
+</dialog>
 <div id="pad"><span></span><button data-key="w" aria-label="Move up">↑</button><span></span><button data-key="a" aria-label="Move left">←</button><span></span><button data-key="d" aria-label="Move right">→</button><span></span><button data-key="s" aria-label="Move down">↓</button></div>
 <div id="hint">WASD / arrows • Wheel / + − zoom • Explore the woodland</div><div id="err" role="alert"></div>
 <script type="module" src="./inventory.js"></script>

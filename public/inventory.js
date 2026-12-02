@@ -18,32 +18,50 @@ export function createInventory(){
 }
 
 function mountInventory(inventory){
-  const button=document.getElementById('bag-toggle'), panel=document.getElementById('bag-panel'), grid=document.getElementById('bag-grid'), count=document.getElementById('bag-count');
-  if(!button||!panel||!grid||!count)return;
+  const button=document.getElementById('bag-toggle'),panel=document.getElementById('bag-panel'),grid=document.getElementById('bag-grid'),close=document.getElementById('bag-close'),title=document.getElementById('bag-item-title'),info=document.getElementById('bag-item-info');
+  if(!button||!panel||!grid||!close||!title||!info)return;
+  let selected=-1,slots=inventory.snapshot();
   const cells=Array.from({length:inventory.capacity},(_,index)=>{
-    const cell=document.createElement('div');cell.className='bag-slot';cell.setAttribute('role','listitem');cell.setAttribute('aria-label','Slot '+(index+1)+': empty');
-    const label=document.createElement('span');label.className='slot-number';label.textContent=String(index+1);
+    const cell=document.createElement('button');cell.type='button';cell.className='bag-slot';cell.setAttribute('aria-pressed','false');
     const name=document.createElement('span');name.className='slot-name';
     const quantity=document.createElement('span');quantity.className='slot-quantity';
-    cell.append(label,name,quantity);grid.append(cell);return {cell,name,quantity};
+    cell.append(name,quantity);grid.append(cell);
+    cell.addEventListener('click',()=>{selected=index;render();});
+    return {cell,name,quantity};
   });
-  inventory.subscribe(slots=>{
-    count.textContent=slots.filter(Boolean).length+' / '+inventory.capacity;
+  function render(){
     slots.forEach((item,index)=>{
       const {cell,name,quantity}=cells[index];
       cell.classList.toggle('occupied',Boolean(item));
+      cell.setAttribute('aria-pressed',String(selected===index));
       cell.setAttribute('aria-label','Slot '+(index+1)+': '+(item?item.name+', '+item.count:'empty'));
-      cell.title=item?item.name+' × '+item.count:'Empty slot '+(index+1);
+      cell.title=item?item.name+' × '+item.count:'Empty slot';
       name.textContent=item?item.name:'';
       quantity.textContent=item&&item.count>1?String(item.count):'';
     });
+    const item=slots[selected];
+    title.textContent=selected<0?'No item selected':item?item.name:'Empty slot';
+    info.textContent=selected<0?'Select a backpack slot to inspect its contents.':item?'Quantity: '+item.count:'This slot is available for gathered items.';
+  }
+  inventory.subscribe(next=>{slots=next;render();});
+  function open(){
+    if(panel.open)return;
+    selected=-1;render();panel.showModal();button.setAttribute('aria-expanded','true');
+    document.dispatchEvent(new Event('inventory-open'));
+  }
+  function shut(){if(panel.open)panel.close();}
+  button.addEventListener('click',open);
+  close.addEventListener('click',shut);
+  panel.addEventListener('close',()=>{button.setAttribute('aria-expanded','false');button.focus();});
+  panel.addEventListener('click',event=>{
+    if(event.target!==panel)return;
+    const r=panel.getBoundingClientRect();
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)shut();
   });
-  const open=value=>{panel.hidden=!value;button.setAttribute('aria-expanded',String(value));};
-  button.addEventListener('click',()=>open(panel.hidden));
   document.addEventListener('keydown',event=>{
     if(event.repeat||event.ctrlKey||event.altKey||event.metaKey||event.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName||''))return;
-    if(event.key.toLowerCase()==='b'){event.preventDefault();open(panel.hidden);}
-    else if(event.key==='Escape'&&!panel.hidden){open(false);}
+    if(event.key.toLowerCase()==='b'){event.preventDefault();panel.open?shut():open();}
+    else if(event.key==='Escape'&&panel.open){event.preventDefault();shut();}
   });
 }
 
