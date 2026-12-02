@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {buildTreeVisuals} from './tree-models.js';
 const SIZE=36, HALF=SIZE/2, STEP=.5, WATER=-0.75, SEED=9327;
 const BUILD_TILE=1, SPAWN_CLEAR=2.5, SPAWN_X=0, SPAWN_Z=0;
 const PLAYER_SCALE=.64, PLAYER_RADIUS=.19, PLAYER_SPEED=4.3, TREE_LIMIT=18; // 36 x 36 one-unit tiles; construction is not implemented yet.
@@ -81,7 +82,7 @@ function batch(geo,mat,transforms,shadow=true){
  mesh.castShadow=shadow;mesh.receiveShadow=true;mesh.computeBoundingSphere();scene.add(mesh);return mesh;
 }
 const bark=new T.MeshStandardMaterial({color:0x51473d,roughness:1}),leaves=new T.MeshStandardMaterial({color:0xffffff,roughness:.95,flatShading:false}),stone=new T.MeshStandardMaterial({color:0xffffff,roughness:.94,flatShading:true});
-const trunks=[],crowns=[],branches=[],rocks=[],shrubs=[],grass=[];
+const trunks=[],rocks=[],shrubs=[],grass=[];
 const colors=[0x314b2b,0x4d6535,0x435e30,0x58713a,0x3d593a,0x647d45];
 const pick=a=>a[Math.floor(rand()*a.length)];
 // Stratified, jittered placement guarantees interior coverage without a visible grid.
@@ -97,41 +98,44 @@ for(const {x,z} of candidates){
  const y=height(x,z),h=2.8+rand()*1.8,w=.14+rand()*.12,ry=rand()*6.28;
  trunks.push({x,y:y+h*.39,z,sx:w,sy:h*.78,sz:w,ry});
  colliders.push({x,z,r:w+.12});
- for(let k=0;k<3;k++){const a=ry+k*2.1,dx=Math.cos(a),dz=Math.sin(a);
- branches.push({x:x+dx*h*.10,y:y+h*.62,z:z+dz*h*.10,sx:w*.5,sy:h*.36,sz:w*.5,rz:-dx*.65,rx:dz*.65});
- crowns.push({x:x+dx*h*.15,y:y+h*(.78+rand()*.11),z:z+dz*h*.15,sx:h*(.19+rand()*.06),sy:h*.21,sz:h*.20,ry:a,color:pick(colors)});
- }
- crowns.push({x,y:y+h,z,sx:h*.24,sy:h*.25,sz:h*.23,ry,color:pick(colors)});
+ // Preserve the original ten visual random draws so later resources keep their positions.
+ for(let k=0;k<10;k++)rand();
 }
-// Visual variants are applied after placement, preserving the original RNG and node coordinates.
-const TREE_VARIANTS=[
- {name:'rounded',spread:1.04,vertical:.87,leaf:[0x40573a,0x526846,0x64794e],bark:0x9c9181},
- {name:'tall',spread:.70,vertical:1.15,leaf:[0x394c37,0x4b6240,0x61734b],bark:0x807a70},
- {name:'asymmetric',spread:.97,vertical:.91,leaf:[0x485d3b,0x5c7147,0x6c7e50],bark:0xa89b86},
- {name:'layered',spread:.84,vertical:1.04,leaf:[0x394e36,0x506643,0x64794b],bark:0x908578}
-];
-for(let i=0;i<trunks.length;i++){
- const t=trunks[i],v=TREE_VARIANTS[i%TREE_VARIANTS.length],baseY=t.y-t.sy/2,h=t.sy/.78;
- const turn=t.ry,dx=Math.cos(turn),dz=Math.sin(turn);
- t.variant=v.name;t.color=v.bark;
- if(v.name==='tall'){t.sy*=1.06;t.y=baseY+t.sy/2;t.sx*=.91;t.sz*=.91}
- for(let k=0;k<3;k++){
-  const b=branches[i*3+k];b.color=v.bark;b.x=t.x+(b.x-t.x)*v.spread;b.z=t.z+(b.z-t.z)*v.spread;
-  b.y=baseY+(b.y-baseY)*v.vertical;
-  if(v.name==='asymmetric'){b.x+=dx*h*.045;b.z+=dz*h*.045;}
- }
- for(let k=0;k<4;k++){
-  const c=crowns[i*4+k];c.color=v.leaf[(i+k)%v.leaf.length];
-  c.x=t.x+(c.x-t.x)*v.spread;c.z=t.z+(c.z-t.z)*v.spread;
-  c.sx*=v.spread;c.sz*=v.spread;c.sy*=v.vertical;
-  if(v.name==='tall'){c.y+=h*(k===3?.12:.045);c.sy*=1.12;}
-  if(v.name==='asymmetric'){c.x+=dx*h*(k===3?.15:.065);c.z+=dz*h*(k===3?.15:.065);c.sy*=k===1?.72:1;}
-  if(v.name==='layered'){c.y+=h*(k===3?.08:-.065-k*.035);c.sx*=k===3?.7:1.1;c.sz*=k===3?.7:1.1;c.sy*=.72;}
- }
+const treeVisual=buildTreeVisuals(trunks,SEED);
+// A few tapered cylinder profiles, each instanced with actual branch endpoints.
+const branchMaterial=new T.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true});
+const upAxis=new T.Vector3(0,1,0),from=new T.Vector3(),to=new T.Vector3(),axisVec=new T.Vector3();
+const taperGroups=[.12,.25,.45,.62,.74,.9];
+const grouped=taperGroups.map(()=>[]);
+for(const b of treeVisual.wood){
+ let best=0;
+ for(let j=1;j<taperGroups.length;j++)if(Math.abs(taperGroups[j]-b.tipRatio)<Math.abs(taperGroups[best]-b.tipRatio))best=j;
+ grouped[best].push(b);
 }
-batch(new T.CylinderGeometry(.55,1,1,7),bark,trunks);
-batch(new T.CylinderGeometry(.45,1,1,6),bark,branches);
-batch(new T.IcosahedronGeometry(1,1),leaves,crowns);
+for(let g=0;g<grouped.length;g++){
+ const list=grouped[g];if(!list.length)continue;
+ const mesh=new T.InstancedMesh(new T.CylinderGeometry(taperGroups[g],1,1,6),branchMaterial,list.length);
+ list.forEach((b,i)=>{
+  from.fromArray(b.a);to.fromArray(b.b);axisVec.subVectors(to,from);
+  const length=axisVec.length();dummy.position.copy(from).addScaledVector(axisVec,.5);
+  dummy.quaternion.setFromUnitVectors(upAxis,axisVec.normalize());dummy.scale.set(b.radius,length+.012,b.radius);
+  dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,new T.Color(b.color));
+ });
+ mesh.castShadow=true;mesh.receiveShadow=true;mesh.computeBoundingSphere();scene.add(mesh);
+}
+// Pointed, creased leaf geometry (base at origin, tip along +Y).
+const leafGeo=new T.BufferGeometry();
+leafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.46,.35,0,-.32,.72,0,0,1,0,.32,.72,0,.46,.35,0,0,.48,.14],3));
+leafGeo.setIndex([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0,6]);leafGeo.computeVertexNormals();
+const leafMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.88,side:T.DoubleSide,flatShading:false});
+const leafMesh=new T.InstancedMesh(leafGeo,leafMat,treeVisual.foliage.length);
+treeVisual.foliage.forEach((p,i)=>{
+ dummy.position.fromArray(p.root);axisVec.fromArray(p.dir).normalize();
+ dummy.quaternion.setFromUnitVectors(upAxis,axisVec);dummy.rotateY(p.roll);
+ dummy.scale.set(p.width,p.length,p.width);dummy.updateMatrix();
+ leafMesh.setMatrixAt(i,dummy.matrix);leafMesh.setColorAt(i,new T.Color(p.color));
+});
+leafMesh.castShadow=true;leafMesh.receiveShadow=true;leafMesh.computeBoundingSphere();scene.add(leafMesh);
 for(let i=0;i<65;i++){
  const x=(rand()-.5)*(SIZE-1.4),z=(rand()-.5)*(SIZE-1.4);if(clearing(x,z)<SPAWN_CLEAR+.6||road(x,z)<1.1||lake(x,z)<1.13||colliders.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.85))continue;
  const s=.16+rand()*.69,y=height(x,z);
