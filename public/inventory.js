@@ -1,4 +1,4 @@
-import {ITEM_NAMES,renderItemIcon} from './item-icons.js';
+import {ITEM_NAMES,renderItemIcon,getItemLore} from './item-icons.js';
 // Inventory state and HUD. Gathering and persistence are intentionally separate.
 export function createInventory(){
   const capacity=16, slots=Array(capacity).fill(null), listeners=new Set();
@@ -36,7 +36,8 @@ export function createInventory(){
 
 function mountInventory(inventory){
   const button=document.getElementById('bag-toggle'),panel=document.getElementById('bag-panel'),grid=document.getElementById('bag-grid'),close=document.getElementById('bag-close'),title=document.getElementById('bag-item-title'),info=document.getElementById('bag-item-info');
-  if(!button||!panel||!grid||!close||!title||!info)return;
+  const lorePanel=document.getElementById('bag-lore'),category=document.getElementById('bag-item-category'),description=document.getElementById('bag-item-lore'),use=document.getElementById('bag-item-use');
+  if(!button||!panel||!grid||!close||!title||!info||!lorePanel||!category||!description||!use)return;
   let selected=-1,slots=inventory.snapshot();
   const cells=Array.from({length:inventory.capacity},(_,index)=>{
     const cell=document.createElement('button');cell.type='button';cell.className='bag-slot';cell.setAttribute('aria-pressed','false');
@@ -65,6 +66,11 @@ function mountInventory(inventory){
     const hold=document.getElementById('bag-hold');hold.disabled=!item;hold.textContent=item&&heldId===item.id?'Unequip':'Hold item';
     title.textContent=selected<0?'No item selected':item?item.name:'Empty slot';
     info.textContent=selected<0?'Select a backpack slot to inspect its contents.':item?'Quantity: '+item.count:'This slot is available for gathered items.';
+    const lore=item?getItemLore(item.id):null;
+    lorePanel.hidden=!lore;
+    category.textContent=lore?.category||'';
+    description.textContent=lore?.description||'';
+    use.textContent=lore?.use||'';
   }
   inventory.subscribe(next=>{slots=next;render();});
   document.getElementById('bag-hold').addEventListener('click',()=>{const item=slots[selected];if(item)holdItem(heldId===item.id?null:item.id);});

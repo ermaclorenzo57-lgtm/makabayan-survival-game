@@ -63,11 +63,18 @@
 @media(max-height:550px) and (orientation:landscape){#bag-detail-icon{width:60px;height:60px}.slot-resource{inset:2px 4px 24%}.bag-slot.occupied .slot-name{font-size:clamp(7px,1.1vw,10px);margin-bottom:1px}.slot-quantity{font-size:10px;right:3px;bottom:2px}}
 
 @media(pointer:coarse){#auto-gather{bottom:max(188px,calc(env(safe-area-inset-bottom) + 156px));left:20px}#held-item{right:16px;bottom:max(104px,calc(env(safe-area-inset-bottom) + 72px))}}
+/* Item lore reads like a weathered field journal, without obscuring actual mechanics. */
+#bag-lore{width:100%;max-width:320px;border-top:1px solid #756a4b;border-bottom:1px solid #514c3e;padding:12px 4px;display:grid;gap:9px;text-align:left}
+#bag-lore[hidden]{display:none}
+#bag-item-category{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1.6px;color:#c4ae80}
+#bag-item-lore{margin:0;font:italic 15px/1.55 Georgia,serif;color:#d6c8ac;overflow-wrap:anywhere}
+#bag-item-use{margin:0;padding-top:7px;border-top:1px solid #554f40;font-size:12px;line-height:1.45;color:#b6c2aa}
+@media(max-height:550px) and (orientation:landscape){.bag-details{gap:6px;padding:9px}#bag-lore{padding:6px 2px;gap:5px}#bag-item-lore{font-size:12px;line-height:1.35}#bag-item-use{font-size:11px;padding-top:4px}#bag-item-title{font-size:17px}#bag-hold{padding:6px 10px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head>
 <body>
-<div id="hud"><h1>MAKABAYAN</h1><small>SURVIVAL • WOODLAND / 0.1.17</small><div id="info">Loading terrain…</div></div>
+<div id="hud"><h1>MAKABAYAN</h1><small>SURVIVAL • WOODLAND / 0.1.18</small><div id="info">Loading terrain…</div></div>
 <div id="settings"><button id="quality">Quality: High</button><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button></div>
 <canvas id="map" width="160" height="160" aria-label="Woodland minimap"></canvas>
 <aside id="bag" aria-label="Backpack">
@@ -81,7 +88,13 @@
     <section aria-labelledby="bag-storage-title"><h3 id="bag-storage-title" class="bag-section-title">Backpack</h3><div id="bag-grid" role="group" aria-label="Sixteen backpack slots"></div></section>
     <section class="bag-details" aria-label="Selected item" aria-live="polite">
       <div id="bag-detail-icon" class="bag-detail-mark" aria-hidden="true" hidden></div>
-      <h3 id="bag-item-title">No item selected</h3><p id="bag-item-info">Select a backpack slot to inspect its contents.</p><button id="bag-hold" type="button" disabled>Hold item</button>
+      <h3 id="bag-item-title">No item selected</h3><p id="bag-item-info">Select a backpack slot to inspect its contents.</p>
+      <div id="bag-lore" hidden>
+        <div id="bag-item-category"></div>
+        <p id="bag-item-lore"></p>
+        <p id="bag-item-use"></p>
+      </div>
+      <button id="bag-hold" type="button" disabled>Hold item</button>
     </section>
   </div>
   <footer class="bag-footer">B / Esc to close • Select a slot to inspect</footer>
