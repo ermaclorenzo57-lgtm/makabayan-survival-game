@@ -28,22 +28,24 @@ export function createAvatarController(model,clips,props){
   show(propAt(clip,0,item,shot.previous));return true;
  }
  function cancel(){finishContact();remaining=0;override=null;shot=null;}
+ function tickFades(dt){for(const [action,time] of fading){if(action===active){fading.delete(action);continue;}if(time<=dt){action.stop();fading.delete(action);}else fading.set(action,time-dt);}}
  return {trigger,cancel,get busy(){return remaining>0;},get name(){return name;},
  update(dt,speed,held,exhausted,crafting=false,motion={}){
   if(!Number.isFinite(dt)||dt<=0)return;
+  if(motion.defeated){if(name!=='defeat'){cancel();if(!play('defeat',true))play('idle');}show(null);lastHeld=held||null;mixer.update(dt);tickFades(dt);return;}
   held=held||null;const changed=lastHeld!==undefined&&held!==lastHeld,previous=lastHeld;lastHeld=held;
   const moving=speed>.12,turning=Boolean(motion.turn),movement=motionClip({...motion,speed});
   if(moving||turning)cancel();
   if(!moving&&!turning&&!crafting&&changed&&!remaining)trigger(held?(previous?'switch_item':'equip'):'unequip',held,{previous});
   if(remaining>0){show(propAt(shot.clip,shot.time,shot.item,shot.previous));}
   else{
-   const next=(moving||turning)?movement||'idle':crafting?'craft':movement|| (exhausted?'exhausted_idle':held==='axe'?'hold_hatchet':held==='pickaxe'?'hold_pickaxe':['wood','berries'].includes(held)?'hold_resource':'idle');
+   const next=(moving||turning)?movement||'idle':crafting?'craft':movement|| (motion.preview==='unarmed_idle'||motion.preview==='defend_idle'?motion.preview:exhausted?'exhausted_idle':held==='axe'?'hold_hatchet':held==='pickaxe'?'hold_pickaxe':['wood','berries'].includes(held)?'hold_resource':'idle');
    if(!play(next))play('idle');
    if(active)active.setEffectiveTimeScale(moving?clipRate(name,speed):1);
-   show(crafting&&!moving?null:held);
+   show(!moving&&(crafting||motion.preview)?null:held);
   }
   mixer.update(dt);
   if(remaining>0){shot.time+=dt;remaining=Math.max(0,remaining-dt);const event=PROP_EVENTS[shot.clip]?.contact;if(event!==undefined&&shot.time>=event)finishContact();show(propAt(shot.clip,shot.time,shot.item,shot.previous));if(remaining<1e-6)cancel();}
-  for(const [action,time] of fading){if(action===active){fading.delete(action);continue;}if(time<=dt){action.stop();fading.delete(action);}else fading.set(action,time-dt);}
+  tickFades(dt);
  }};
 }

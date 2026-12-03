@@ -48,7 +48,7 @@ export const ITEM_LORE=Object.freeze({
   "ragged_fabric": {"category":"Material","description":"Frayed canvas left by a vanished caravan.","use":"Salvage from abandoned cloth bundles and the caravan cart."},
   "water_pouch_full": {"category":"Drink","description":"A waterskin filled at the woodland spring.","use":"Drink to restore 35 thirst points; returns an empty waterskin."},
   "raw_meat": {"category":"Food ingredient","description":"A precious provision from the woodland deer.","use":"Cook at an Ember Hearth before eating."},
-  "cooked_meat": {"category":"Prepared food","description":"A simple meal from the hearth of a forgotten home.","use":"Eat to restore 30 character hunger points."},
+  "cooked_meat": {"category":"Prepared food","description":"A simple meal from the hearth of a forgotten home.","use":"Eat to restore 30 character hunger and 12 health points."},
   "coal": {"category":"Fuel material","description":"Brittle charcoal left by the embers of old timber.","use":"Produced at an Ember Hearth for future fuel recipes."},
   "campfire": {"category":"Workstation","description":"Weathered stones shelter a small bed of embers.","use":"Place on clear dry ground or a floor. Cook venison or make charcoal."},
   "animal_hide": {"category":"Material","description":"A rough hide from the woodland deer.","use":"Process at the Tanner's Workbench."},
@@ -70,7 +70,7 @@ export const ITEM_LORE=Object.freeze({
   "berries": {
     "category": "Wild food",
     "description": "Crimson fruit that ripens beneath the shadow of the woodland. In a land where even dawn seems reluctant to arrive, its color is a fragile reminder of life.",
-    "use": "Eat to restore 8 character hunger and 4 thirst points. Bushes regrow after a short interval."
+    "use": "Eat to restore 8 character hunger, 4 thirst and 3 health points. Bushes regrow after a short interval."
   }
 });
 export function getItemLore(id){return Object.hasOwn(ITEM_LORE,id)?ITEM_LORE[id]:null;}
