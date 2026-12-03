@@ -2,6 +2,7 @@ import {CRAFT_SECONDS,chestCapacity,toolMax} from './crafting-rules.js';
 import {validBenchState} from './woodbench.js';
 import {isStation,validStationState} from './stations.js';
 import {validNeeds} from './survival.js';
+import {validateZones,isGreen} from './green-zones.js';
 export const SAVE_KEY='makabayan-survival:woodland:save',SAVE_VERSION=1;
 const int=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
 const number=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
@@ -11,6 +12,8 @@ export function validateSave(s){
  if(!s||s.version!==SAVE_VERSION||s.seed!==9327||!Array.isArray(s.inventory)||s.inventory.length!==16||!s.equipment||!Array.isArray(s.equipment.pockets)||s.equipment.pockets.length!==3||!s.player||!number(s.player.x,-18,18)||!number(s.player.z,-18,18)||!number(s.player.rotation,-1e6,1e6)||!number(s.seconds,0,1e12))return false;
  if(!Array.isArray(s.resources)||s.resources.length>100||!Array.isArray(s.floors)||s.floors.length>1024||!Array.isArray(s.edges)||s.edges.length>2200||!Array.isArray(s.farm)||s.farm.length>1024)return false;
  if(!s.inventory.every(validSavedItem))return false;
+ if(s.zones!==undefined&&!validateZones(s.zones,validSavedItem))return false;
+ if(s.activeZone!==undefined&&s.activeZone!=='home'&&(!isGreen(s.activeZone)||!s.zones?.[s.activeZone]))return false;
  if(s.needs!==undefined&&!validNeeds(s.needs))return false;
  if(s.berryRegrow!==undefined&&(!s.berryRegrow||typeof s.berryRegrow!=='object'||Array.isArray(s.berryRegrow)||Object.keys(s.berryRegrow).length>8||!Object.entries(s.berryRegrow).every(([k,v])=>/^berry-[1-8]$/.test(k)&&number(v,0,1e12))))return false;
  if(s.craftJob!==undefined&&s.craftJob!==null){const j=s.craftJob;if(!j||!Object.hasOwn(CRAFT_SECONDS,j.id)||!number(j.startedAt,0,8.64e15)||!number(j.finishAt,0,8.64e15)||j.finishAt-j.startedAt!==CRAFT_SECONDS[j.id]*1000)return false;}

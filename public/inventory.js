@@ -1,4 +1,4 @@
-import {ITEM_NAMES,renderItemIcon,getItemLore} from './item-icons.js';
+import {ITEM_NAMES,renderItemIcon,getItemLore,itemTier} from './item-icons.js';
 import {toolMax,RECIPES,WATER_CAPACITY} from './crafting-rules.js';
 import {createQuickSlots} from './quick-slots.js';
 import {devSettings} from './dev-settings.js';
@@ -117,7 +117,7 @@ function mountInventory(inventory){
     info.textContent=selected<0?'Select a backpack slot to inspect its contents.':item?(item.id==='watering_can'?'Water: '+item.water+' / '+WATER_CAPACITY:toolMax(item.id)?'Durability: '+item.durability+' / '+toolMax(item.id):'Quantity: '+item.count):'This slot is available for gathered items.';
     const lore=item?getItemLore(item.id):null;
     lorePanel.hidden=!lore;
-    category.textContent=lore?.category||'';
+    category.textContent=lore?lore.category+' • Tier '+itemTier(item?.id):'';
     description.textContent=lore?.description||'';
     use.textContent=lore?.use||'';
   }

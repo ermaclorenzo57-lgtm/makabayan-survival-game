@@ -75,11 +75,13 @@ export const ITEM_LORE=Object.freeze({
     "use": "Eat to restore 8 character hunger, 4 thirst and 3 health points. Bushes regrow after a short interval."
   }
 });
+export const ITEM_TIERS=Object.freeze(Object.fromEntries(Object.keys(ITEM_NAMES).map(id=>[id,['chest2'].includes(id)?3:['plank','cut_stone','leather_strips','coal','woodbench','tanning_table','stone_table','chest','bedroll','water_pouch_full','cooked_meat'].includes(id)?2:1])));
+export const itemTier=id=>ITEM_TIERS[id]||0;
 export function getItemLore(id){return Object.hasOwn(ITEM_LORE,id)?ITEM_LORE[id]:null;}
 export function renderItemIcon(element,id){
  const src=Object.hasOwn(ITEM_ICONS,id)?ITEM_ICONS[id]:null;
  if(element.dataset.iconId===String(id||''))return;
- element.dataset.iconId=String(id||'');
+ element.dataset.iconId=String(id||'');element.dataset.tier=String(itemTier(id));
  element.replaceChildren();
  if(!src)return;
  const img=document.createElement('img');img.src=src;img.alt='';img.draggable=false;element.append(img);
