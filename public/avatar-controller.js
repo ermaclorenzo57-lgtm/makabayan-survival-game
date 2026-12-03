@@ -24,7 +24,7 @@ export function createAvatarController(model,clips,props){
  function trigger(clip,item=null,options={}){
   if(remaining>0||!play(clip,true))return false;
   remaining=actions.get(clip).getClip().duration;override=item;
-  shot={clip,time:0,item,previous:options.previous??null,onContact:options.onContact,contacted:false};
+  shot={clip,time:0,item,previous:options.previous??null,onContact:options.onContact,onCue:options.onCue,contacted:false,cued:false};
   show(propAt(clip,0,item,shot.previous));return true;
  }
  function cancel(){finishContact();remaining=0;override=null;shot=null;}
@@ -46,7 +46,7 @@ export function createAvatarController(model,clips,props){
    show(!moving&&(crafting||motion.preview)?null:held);
   }
   mixer.update(dt);
-  if(remaining>0){shot.time+=dt;remaining=Math.max(0,remaining-dt);const event=PROP_EVENTS[shot.clip]?.contact;if(event!==undefined&&shot.time>=event)finishContact();show(propAt(shot.clip,shot.time,shot.item,shot.previous));if(remaining<1e-6)cancel();}
+  if(remaining>0){shot.time+=dt;remaining=Math.max(0,remaining-dt);const event=PROP_EVENTS[shot.clip]?.contact;if(event!==undefined&&shot.time>=event){if(!shot.cued){shot.cued=true;shot.onCue?.();}finishContact();}show(propAt(shot.clip,shot.time,shot.item,shot.previous));if(remaining<1e-6)cancel();}
   tickFades(dt);
  }};
 }

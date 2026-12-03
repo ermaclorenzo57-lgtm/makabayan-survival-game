@@ -5,7 +5,7 @@ export const RECIPES=Object.freeze([
  Object.freeze({id:'pickaxe',ingredients:Object.freeze({wood:3,rock:2})}),
  Object.freeze({id:'hoe',ingredients:Object.freeze({wood:3,rock:2})}),
  Object.freeze({id:'watering_can',ingredients:Object.freeze({wood:4,rock:2})}),
- Object.freeze({id:'chest',ingredients:Object.freeze({plank:4,nails:3,hinge:1,leather_strips:2})}),
+ Object.freeze({id:'chest',ingredients:Object.freeze({plank:3,nails:2,hinge:1,leather_strips:1})}),
  Object.freeze({id:'chest2',ingredients:Object.freeze({plank:8,nails:5,hinge:2,bolts:3,chain:1,leather:2,iron_ingot:2})}),
  Object.freeze({id:'woodbench',ingredients:Object.freeze({wood:8,rock:4})}),
  Object.freeze({id:'water_pouch',ingredients:Object.freeze({ragged_fabric:2,resin:1})}),
