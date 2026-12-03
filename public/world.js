@@ -104,6 +104,7 @@ const ground=new T.Mesh(groundGeo,new T.MeshStandardMaterial({vertexColors:true,
 
 // Dark exterior zone mist, never covering the playable ground itself.
 const EXIT_BAND=1.3;
+function crossedBoundary(before,after,half,armed){return armed&&Math.max(Math.abs(after.x),Math.abs(after.z))>=half-.65&&Math.max(Math.abs(after.x),Math.abs(after.z))>Math.max(Math.abs(before.x),Math.abs(before.z))+1e-7;}
 function zoneDistance(x,z){return HALF-Math.max(Math.abs(x),Math.abs(z))}
 function makeFogRing(inner,outer,y){
  const points=[],indices=[];
@@ -878,11 +879,40 @@ document.getElementById('restore-world').addEventListener('click',()=>{
 });
 document.addEventListener('inventory-consume',e=>{const {index,id}=e.detail||{};if(inventory.snapshot()[index]?.id!==id)return;if(restState){document.getElementById('bag-consume-status').textContent='Stand before using supplies';return;}if(avatarController?.busy){document.getElementById('bag-consume-status').textContent='Finish current interaction first';return;}const result=id==='water_pouch'?needs.fill(inventory,index,nearSpring()):needs.use(inventory,index);message(result==='Used'?'Supplies restored':result==='Filled'?'Waterskin filled':result);document.getElementById('bag-consume-status').textContent=result==='Used'?'Supplies restored':result;refreshNeeds();if(result==='Used'){avatarAction(id==='water_pouch_full'?'drink':'eat',id==='berries'?'berries':null);}if(result==='Used'||result==='Filled')saveNow();});
 const travelPanel=document.getElementById('travel-panel'),travelButton=document.getElementById('world-travel');
-function refreshTravel(){for(const el of travelPanel.querySelectorAll('[data-zone]')){const id=el.dataset.zone,record=zones[id],remaining=record?.leftAt!=null?Math.max(0,GREEN_RESET_MS-(Date.now()-record.leftAt)):0;el.disabled=id===zoneId;el.querySelector('small').textContent=id===zoneId?'Current location':id==='home'?'36 × 36 • Home base':remaining>0?'Refresh in '+Math.ceil(remaining/60000)+' min • revisit available':'Fresh expedition • 18 × 18';}}
-function openTravel(){if(restState||modalOpen()||buildMode||avatarController?.busy||needs.defeated())return;keys.clear();setAuto(false);refreshTravel();travelPanel.showModal();}
-travelButton.addEventListener('click',openTravel);document.getElementById('travel-close').addEventListener('click',()=>travelPanel.close());
-for(const el of travelPanel.querySelectorAll('[data-zone]'))el.addEventListener('click',()=>{const id=el.dataset.zone;if(id===zoneId||!['home','forest','mountains'].includes(id))return;const old=expedition?.leftAt;if(away)expedition.leftAt=Date.now();if(!saveNow()){if(away)expedition.leftAt=old;message('Travel unavailable: save failed');return;}saveReady=false;const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);});
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.44';
+let exitArmed=true,selectedDestination=zoneId,travelPending=false;
+const destinationNames={home:'Home Woodland',forest:'Mossveil Forest',mountains:'Greycrag Mountains'};
+const destinationDescription={home:'Your permanent sanctuary. Build, farm and store supplies here. 36 × 36 tiles.',forest:'Green expedition • 18 × 18 • Up to 42 Wood and 16 Rock • 3 supply chests.',mountains:'Green expedition • 18 × 18 • Up to 16 Wood and 56 Rock • 3 supply chests.'};
+function refreshTravel(){
+ for(const el of travelPanel.querySelectorAll('[data-zone]')){
+  const id=el.dataset.zone,record=zones[id],remaining=record?.leftAt!=null?Math.max(0,GREEN_RESET_MS-(Date.now()-record.leftAt)):0;
+  el.classList.toggle('current-location',id===zoneId);
+  el.setAttribute('aria-pressed',String(id===selectedDestination));
+  el.querySelector('small').textContent=id===zoneId?'You are here':id==='home'?'Permanent base':remaining>0?'Refresh in '+Math.ceil(remaining/60000)+' min':'Fresh expedition';
+ }
+ const current=selectedDestination===zoneId,record=zones[selectedDestination],remaining=record?.leftAt!=null?Math.max(0,GREEN_RESET_MS-(Date.now()-record.leftAt)):0;
+ document.getElementById('travel-destination').textContent=destinationNames[selectedDestination];
+ document.getElementById('travel-description').textContent=destinationDescription[selectedDestination];
+ document.getElementById('travel-state').textContent=current?'Current location • Return to exploration':selectedDestination==='home'?'Your buildings and supplies remain saved.':remaining>0?'Revisit available • Refresh in '+Math.ceil(remaining/60000)+' min':'Fresh resources and randomized supplies';
+ const enter=document.getElementById('travel-enter');enter.textContent=current?'Return to location':'Travel to location';enter.disabled=travelPending;
+}
+function openTravel(){
+ if(restState||modalOpen()||buildMode||avatarController?.busy||needs.defeated()||travelPending)return false;
+ keys.clear();setAuto(false);previewPose=null;selectedDestination=zoneId;
+ document.getElementById('travel-error').textContent='';refreshTravel();travelPanel.showModal();exitArmed=false;return true;
+}
+travelButton.addEventListener('click',openTravel);
+document.getElementById('travel-close').addEventListener('click',()=>travelPanel.close());
+travelPanel.addEventListener('close',()=>{keys.clear();setAuto(false);});
+for(const el of travelPanel.querySelectorAll('[data-zone]'))el.addEventListener('click',()=>{selectedDestination=el.dataset.zone;document.getElementById('travel-error').textContent='';refreshTravel();});
+document.getElementById('travel-enter').addEventListener('click',()=>{
+ const id=selectedDestination;if(travelPending||!Object.hasOwn(destinationNames,id))return;
+ if(id===zoneId){travelPanel.close();return;}
+ const old=expedition?.leftAt;if(away)expedition.leftAt=Date.now();
+ if(!saveNow()){if(away)expedition.leftAt=old;document.getElementById('travel-error').textContent='Travel unavailable: local save failed. Your location has not changed.';return;}
+ travelPending=true;refreshTravel();saveReady=false;
+ const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
+});
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.45';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full')saveNow();}
@@ -898,6 +928,8 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
    previewPose=null;turn=0;dir.normalize();const speed=travelSpeed(movementMode,facingLocked,needs.speed()),dx=dir.x*speed*dt,dz=dir.z*speed*dt,p=player.position;
    if(openAt(p.x+dx,p.z))p.x+=dx;if(openAt(p.x,p.z+dz))p.z+=dz;p.y=playerGround(p.x,p.z);
    if(!facingLocked||movementMode==='crouch'){const angle=Math.atan2(dir.x,dir.z);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*15);}
+   if(zoneDistance(p.x,p.z)>EXIT_BAND)exitArmed=true;
+   if(crossedBoundary({x:oldX,z:oldZ},p,HALF,exitArmed))openTravel();
   }else if(turn){previewPose=null;player.rotation.y=Math.atan2(Math.sin(player.rotation.y+turn*1.8*dt),Math.cos(player.rotation.y+turn*1.8*dt));}
  }
  if(restState&&(dir.lengthSq()||keys.has('q')||keys.has('r'))){stopRest();keys.clear();}
@@ -910,6 +942,6 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
  worldSeconds+=dt;const time=worldTime(worldSeconds);updateLighting(time);if(clock.elapsedTime-lastSave>=2){lastSave=clock.elapsedTime;saveNow();}
  const deltaX=player.position.x-oldX,deltaZ=player.position.z-oldZ,actualSpeed=dt>0?Math.hypot(deltaX,deltaZ)/dt:0;const craftJob=craftQueue.snapshot();avatarController?.update(dt,actualSpeed,inventory.snapshot()[getHeldSlot()]?.id,needs.speed()<1,Boolean(craftJob&&Date.now()<craftJob.finishAt&&!buildMode),{dx:deltaX,dz:deltaZ,yaw:player.rotation.y,mode:buildMode?'run':movementMode,locked:!buildMode&&facingLocked,turn,defeated:needs.defeated(),rest:restState?.mode,preview:!buildMode&&testPanel&&!testPanel.hidden?previewPose:null});
  updateWildlife(clock.elapsedTime,dt);renderer.render(scene,camera);
- if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;refreshNeeds();if(refillBerries())saveNow();updateTimeHUD(time);const p=player.position;updateGather();if(!gatherToast.hidden&&performance.now()>toastUntil)gatherToast.hidden=true;ctx.drawImage(base,0,0);for(const t of building.floors.values()){ctx.fillStyle='#af8c61';ctx.fillRect(mapCoord(t.x),mapCoord(t.z),MAP_SCALE,MAP_SCALE);}for(const c of building.chests.values()){ctx.fillStyle='#d2aa71';ctx.fillRect(mapCoord(c.x)+1,mapCoord(c.z)+1,Math.max(1,MAP_SCALE-2),Math.max(1,MAP_SCALE-2));}for(const t of farm.tiles.values()){ctx.fillStyle=t.wet?'#50433b':'#987350';ctx.fillRect(mapCoord(t.x),mapCoord(t.z),MAP_SCALE,MAP_SCALE);}ctx.fillStyle='#30452d';for(const t of trunks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),({small:1.15,medium:1.65,large:2.25}[t.sizeTier]||1.4),0,Math.PI*2);ctx.fill()}ctx.fillStyle='#a6a59a';for(const t of rocks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.2,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#d0c9af';for(const t of looseRocks){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-.7,mapCoord(t.z)-.7,1.4,1.4)}ctx.fillStyle='#ab8c60';for(const t of looseLogs){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-1.2,mapCoord(t.z)-.6,2.4,1.2)}ctx.fillStyle='#cf6561';for(const t of berryBushes){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);ctx.fill()}ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=zoneDistance(p.x,p.z)<EXIT_BAND?'Zone boundary — open World Map':away?zoneConfig.name:clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • '+SIZE+' × '+SIZE+' • '+Math.round(p.x)+', '+Math.round(p.z);if(away){const sum=types=>resources.filter(n=>n.ripe&&types.includes(n.type)).reduce((v,n)=>v+n.quantity,0);document.getElementById('zone-budget').textContent='Wood '+sum(['tree','loose_log'])+'/'+zoneConfig.woodCap+' • Rock '+sum(['boulder','loose_rock'])+'/'+zoneConfig.rockCap+' remaining';}if(travelPanel.open)refreshTravel()}
+ if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;refreshNeeds();if(refillBerries())saveNow();updateTimeHUD(time);const p=player.position;updateGather();if(!gatherToast.hidden&&performance.now()>toastUntil)gatherToast.hidden=true;ctx.drawImage(base,0,0);for(const t of building.floors.values()){ctx.fillStyle='#af8c61';ctx.fillRect(mapCoord(t.x),mapCoord(t.z),MAP_SCALE,MAP_SCALE);}for(const c of building.chests.values()){ctx.fillStyle='#d2aa71';ctx.fillRect(mapCoord(c.x)+1,mapCoord(c.z)+1,Math.max(1,MAP_SCALE-2),Math.max(1,MAP_SCALE-2));}for(const t of farm.tiles.values()){ctx.fillStyle=t.wet?'#50433b':'#987350';ctx.fillRect(mapCoord(t.x),mapCoord(t.z),MAP_SCALE,MAP_SCALE);}ctx.fillStyle='#30452d';for(const t of trunks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),({small:1.15,medium:1.65,large:2.25}[t.sizeTier]||1.4),0,Math.PI*2);ctx.fill()}ctx.fillStyle='#a6a59a';for(const t of rocks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.2,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#d0c9af';for(const t of looseRocks){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-.7,mapCoord(t.z)-.7,1.4,1.4)}ctx.fillStyle='#ab8c60';for(const t of looseLogs){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-1.2,mapCoord(t.z)-.6,2.4,1.2)}ctx.fillStyle='#cf6561';for(const t of berryBushes){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);ctx.fill()}ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=zoneDistance(p.x,p.z)<EXIT_BAND?'Zone boundary — cross the line to travel':away?zoneConfig.name:clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • '+SIZE+' × '+SIZE+' • '+Math.round(p.x)+', '+Math.round(p.z);if(away){const sum=types=>resources.filter(n=>n.ripe&&types.includes(n.type)).reduce((v,n)=>v+n.quantity,0);document.getElementById('zone-budget').textContent='Wood '+sum(['tree','loose_log'])+'/'+zoneConfig.woodCap+' • Rock '+sum(['boulder','loose_rock'])+'/'+zoneConfig.rockCap+' remaining';}if(travelPanel.open)refreshTravel()}
 }
 frame();
