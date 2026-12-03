@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {ATLAS_ZONES,canTravelAtlas,mountWorldAtlas} from './world-atlas.js';
+import {ATLAS_ZONES,canTravelAtlas,atlasVisible,mountWorldAtlas} from './world-atlas.js';
 import {createAvatarController} from './avatar-controller.js';
 import {travelSpeed} from './locomotion.js';
 import {buildTreeVisuals,treeDimensions} from './tree-models.js';
@@ -25,6 +25,7 @@ import {createFarm,farmTarget,terrainSurface,tileAt,cropStage,selectFarmTarget} 
 import {WALL_NAMES,WALL_UPGRADES,MAX_WALL_LEVEL,createBuilding,BUILD_RECIPES,edgeAt,edgeDistance,nearestBuildTarget,overviewZoom,isFurniture,furnitureRotation,furnitureFootprint} from './building.js';
 let saveStorage=null;try{saveStorage=window.localStorage;}catch{}
 const loadedSave=loadSave(saveStorage),restored=loadedSave.data;
+let frostbiteDiscovered=restored?.frostbiteDiscovered===true;
 const requestedZone=new URLSearchParams(location.search).get('zone'),zoneId=restored&&isGreen(requestedZone)?requestedZone:'home',away=zoneId!=='home';
 const zones={...(restored?.zones||{})};if(isGreen(restored?.activeZone)&&restored.activeZone!==zoneId&&zones[restored.activeZone])zones[restored.activeZone]={...zones[restored.activeZone],leftAt:Date.now()};
 if(away)zones[zoneId]=selectZone(zoneId,zones[zoneId],Date.now(),Math.floor(Math.random()*4294967296));
@@ -913,7 +914,7 @@ function saveNow(){
  if(!saveReady)return false;
  if(loadedSave.status==='invalid'){saveMessage('Save protected: invalid data');return false;}
  const p=restState?.origin||player.position,rotation=restState?restState.origin.yaw:Math.atan2(Math.sin(player.rotation.y),Math.cos(player.rotation.y));
- const common={needs:needs.snapshot(),craftJob:craftQueue.snapshot(),inventory:inventory.snapshot(),equipment:equipmentSnapshot(),seconds:worldSeconds,activeZone:zoneId,zones};
+ const common={needs:needs.snapshot(),craftJob:craftQueue.snapshot(),inventory:inventory.snapshot(),equipment:equipmentSnapshot(),seconds:worldSeconds,activeZone:zoneId,zones,frostbiteDiscovered};
  const position={x:p.x,z:p.z,rotation:Math.atan2(Math.sin(rotation),Math.cos(rotation))},resourceState=resources.map(n=>({id:n.id,hits:n.hits||0,ripe:n.ripe,quantity:n.quantity}));
  if(away)Object.assign(expedition,{player:position,resources:resourceState,berryRegrow,chests:lootChests.map(c=>c.storage.snapshot())});
  const ok=writeSave(saveStorage,away?{...restored,...common}:{...common,landmarks,homeFiber,homeRefreshPending:false,berryRegrow,player:position,resources:resourceState,floors:[...building.floors.values()],edges:[...building.edges.values()],chests:[...building.chests.values()].map(c=>({x:c.x,z:c.z,type:c.type,level:c.level,rotation:furnitureRotation(c.rotation),contents:c.storage.snapshot()})),benches:[...building.benches.values()].map(b=>({x:b.x,z:b.z,type:b.type,level:b.level,rotation:furnitureRotation(b.rotation),state:b.processor.snapshot()})),farm:[...farm.tiles.values()]});
@@ -971,7 +972,7 @@ function atlasItemGrid(target,items){
 function renderAtlasDetails(id,record,remaining){
  const dest=ATLAS_ZONES[id],locked=!canTravelAtlas(id),green=isGreen(id),base=id==='home';
  const fresh=green&&id!==zoneId&&(!record||zoneExpired(record,Date.now()));
- const revision=fresh?GREEN_REVISION:record?.revision??GREEN_REVISION;
+ const revision=fresh?GREEN_REVISION:record?(record.revision??1):GREEN_REVISION;
  const key=id+':'+revision+':'+fresh;
  if(inspectorRenderKey===key)return;
  inspectorRenderKey=key;
@@ -992,6 +993,7 @@ function renderAtlasDetails(id,record,remaining){
  atlasItemGrid(travelField('resources'),resources);
  atlasItemGrid(travelField('loot'),loot.map(item=>({id:item.id,quantity:item.min===item.max?String(item.min):item.min+'–'+item.max})));
 }
+function canSurveyNorth(zone,z,discovered){return zone==='mountains'&&Number.isFinite(z)&&z<=-8&&!discovered;}
 function refreshTravel(){
  for(const el of travelPanel.querySelectorAll('[data-zone]')){
   const id=el.dataset.zone,record=zones[id],remaining=record?.leftAt!=null?Math.max(0,GREEN_RESET_MS-(Date.now()-record.leftAt)):0;
@@ -999,9 +1001,10 @@ function refreshTravel(){
   el.setAttribute('aria-pressed',String(id===selectedDestination&&!travelInspector.hidden));
   el.querySelector('small').textContent=!canTravelAtlas(id)?'Locked • Coming later':id===zoneId?'You are here':id==='home'?'Permanent base':remaining>0?'Refresh in '+Math.ceil(remaining/60000)+' min':'Fresh expedition';
  }
- if(travelInspector.hidden||!Object.hasOwn(ATLAS_ZONES,selectedDestination))return;
+ if(travelInspector.hidden||!atlasVisible(selectedDestination,frostbiteDiscovered))return;
  const current=selectedDestination===zoneId,record=zones[selectedDestination],remaining=record?.leftAt!=null?Math.max(0,GREEN_RESET_MS-(Date.now()-record.leftAt)):0,locked=!canTravelAtlas(selectedDestination);
  renderAtlasDetails(selectedDestination,record,remaining);
+ const survey=travelField('survey');travelField('survey-section').hidden=selectedDestination!=='mountains';survey.hidden=frostbiteDiscovered;survey.disabled=travelPending||!canSurveyNorth(zoneId,player.position.z,frostbiteDiscovered);travelField('survey-hint').textContent=frostbiteDiscovered?'Northern horizon charted. A new landmark is now visible.':zoneId!=='mountains'?'Visit Greycrag Mountains to survey the northern horizon.':player.position.z>-8?'Head to the northern ridge (minimap Z: −8 or lower), then open the world map and inspect Greycrag.':'Northern ridge reached. Survey the horizon to reveal an undiscovered landmark.';
  travelField('state').textContent=locked?'Locked • Future update. Loot and chest levels are not yet configured.':current?'Current location • Return to exploration':selectedDestination==='home'?'Your buildings and supplies remain saved.':remaining>0?'Revisit available • Refresh in '+Math.ceil(remaining/60000)+' min':'Fresh resources and randomized supplies';
  const enter=travelField('enter');enter.textContent=locked?'Location locked':current?'Return to location':'Travel to location';enter.disabled=travelPending||locked;
 }
@@ -1013,7 +1016,7 @@ function closeTravelInspector(restoreFocus=true){
 function openTravel(){
  if(restState||modalOpen()||buildMode||avatarController?.busy||needs.defeated()||travelPending)return false;
  keys.clear();setAuto(false);previewPose=null;closeTravelInspector(false);
- travelPanel.showModal();atlas.open(zoneId);exitArmed=false;return true;
+ travelPanel.showModal();atlas.open(zoneId,frostbiteDiscovered);exitArmed=false;return true;
 }
 travelButton.addEventListener('click',openTravel);
 travelField('close').addEventListener('click',()=>travelPanel.close());
@@ -1022,8 +1025,13 @@ travelInspector.addEventListener('click',e=>{if(e.target===travelInspector)close
 travelPanel.addEventListener('cancel',e=>{if(!travelInspector.hidden){e.preventDefault();closeTravelInspector();}});
 travelPanel.addEventListener('close',()=>{closeTravelInspector(false);atlas.close();keys.clear();setAuto(false);});
 for(const el of travelPanel.querySelectorAll('[data-zone]'))el.addEventListener('click',()=>{
- if(!Object.hasOwn(ATLAS_ZONES,el.dataset.zone))return;
+ if(!atlasVisible(el.dataset.zone,frostbiteDiscovered))return;
  selectedDestination=el.dataset.zone;inspectorRenderKey='';travelField('error').textContent='';travelInspector.hidden=false;refreshTravel();travelField('inspect-close').focus({preventScroll:true});
+});
+travelField('survey').addEventListener('click',()=>{
+ if(!travelPanel.open||travelInspector.hidden||selectedDestination!=='mountains'||travelPending||!canSurveyNorth(zoneId,player.position.z,frostbiteDiscovered))return;
+ frostbiteDiscovered=true;if(!saveNow()){frostbiteDiscovered=false;travelField('error').textContent='Survey could not be saved. Try again when local saves are available.';return;}
+ closeTravelInspector(false);atlas.setDiscovered(true);atlas.focus('frostbite');const marker=travelPanel.querySelector('[data-zone="frostbite"]');marker?.focus({preventScroll:true});
 });
 travelField('enter').addEventListener('click',()=>{
  const id=selectedDestination;if(travelPending||travelInspector.hidden||!Object.hasOwn(ATLAS_ZONES,id)||!canTravelAtlas(id))return;
