@@ -18,7 +18,7 @@ import {createWoodlandArt} from './woodland-art.js';
 import {createCrowVisits,deerStep} from './wildlife.js';
 import {createNeeds,BERRY_REGROW_SECONDS} from './survival.js';
 import {craftQueue} from './craft-queue.js';
-import {emptyCart,mountCartUI} from './caravan.js';
+import {restoreCart,mountCartUI,cartRewardPlanFor} from './caravan.js';
 import {isWeapon} from './crafting-rules.js';
 import {ITEM_NAMES,ITEM_ICONS} from './item-icons.js';
 import {worldTime,lightingAt} from './day-night.js';
@@ -27,7 +27,7 @@ import {createFarm,farmTarget,terrainSurface,tileAt,cropStage,selectFarmTarget} 
 import {FLOOR_NAMES,FLOOR_UPGRADES,MAX_FLOOR_LEVEL,WALL_NAMES,WALL_UPGRADES,MAX_WALL_LEVEL,createBuilding,BUILD_RECIPES,edgeAt,edgeDistance,nearestBuildTarget,overviewZoom,isFurniture,furnitureRotation,furnitureFootprint} from './building.js';
 let saveStorage=null;try{saveStorage=window.localStorage;}catch{}
 const loadedSave=loadSave(saveStorage),restored=loadedSave.data;
-const caravanProject=restored?.caravanProject?{deposited:{...restored.caravanProject.deposited},completed:restored.caravanProject.completed}:emptyCart();
+const caravanProject=restoreCart(restored?.caravanProject);
 let frostbiteDiscovered=restored?.frostbiteDiscovered===true;
 const requestedZone=new URLSearchParams(location.search).get('zone'),zoneId=restored&&isGreen(requestedZone)?requestedZone:'home',away=zoneId!=='home';
 const zones={...(restored?.zones||{})};if(isGreen(restored?.activeZone)&&restored.activeZone!==zoneId&&zones[restored.activeZone])zones[restored.activeZone]={...zones[restored.activeZone],leftAt:Date.now()};
@@ -1002,7 +1002,7 @@ function renderAtlasDetails(id,record,remaining){
  const [difficulty,color]=difficultyLabels[dest.tier]||['Unrated','#ddd'];
  travelField('difficulty').textContent=(locked?'Planned difficulty: ':base?'':'Difficulty: ')+(base?'Safe haven':difficulty);
  travelField('difficulty').style.color=color;
- travelField('description').textContent=dest.description;
+ travelField('description').textContent=dest.description;const planned=cartRewardPlanFor(id);const plannedSection=travelField('planned-rewards');plannedSection.hidden=!planned.length;plannedSection.replaceChildren();if(planned.length){const header=document.createElement('small');header.textContent='PLANNED CARAVAN REWARDS • NOT AVAILABLE YET';plannedSection.append(header);for(const entry of planned){const p=document.createElement('p');p.textContent=entry.site+' — '+ITEM_NAMES[entry.reward]+'. '+entry.rule;plannedSection.append(p);}}
  travelField('chest-level').textContent=locked?'Not determined':base?'Player-built':'Level 1';
  travelField('chest-count').textContent=locked?'Not determined':base?'No expedition chests':'3 supply chests';
  const resources=[],loot=green?zoneLootPreview(id):[];
@@ -1063,7 +1063,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.66';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.67';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
