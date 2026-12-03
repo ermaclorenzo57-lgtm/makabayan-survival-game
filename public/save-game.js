@@ -1,4 +1,5 @@
 import {validFarmTile} from './farming.js';
+import {validCartState} from './caravan.js';
 import {ITEM_NAMES} from './item-icons.js';
 import {CRAFT_SECONDS,chestCapacity,toolMax} from './crafting-rules.js';
 import {validBenchState} from './woodbench.js';
@@ -16,6 +17,7 @@ export function validateSave(s){
  if(!s.inventory.every(validSavedItem))return false;
  if(s.homeRefreshPending!==undefined&&typeof s.homeRefreshPending!=='boolean')return false;
  if(s.frostbiteDiscovered!==undefined&&typeof s.frostbiteDiscovered!=='boolean')return false;
+ if(s.caravanProject!==undefined&&!validCartState(s.caravanProject))return false;
  if(s.homeFiber!==undefined&&(!Array.isArray(s.homeFiber)||s.homeFiber.length!==6||!s.homeFiber.every(p=>p===null||p&&number(p.x,-14,14)&&number(p.z,-14,14))))return false;
  if(s.zones!==undefined&&!validateZones(s.zones,validSavedItem))return false;
  if(s.activeZone!==undefined&&s.activeZone!=='home'&&(!isGreen(s.activeZone)||!s.zones?.[s.activeZone]))return false;
