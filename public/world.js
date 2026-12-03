@@ -5,7 +5,7 @@ import {buildTreeVisuals,treeDimensions} from './tree-models.js';
 import {grassTuft} from './grass-models.js';
 import {buildBushVisuals} from './bush-models.js';
 import {inventory,createInventory} from './inventory.js';
-import {GREEN_ZONES,isGreen,zoneLayout,selectZone,zoneExpired,GREEN_RESET_MS,GREEN_SIZE,LEGACY_GREEN_SIZE} from './green-zones.js';
+import {GREEN_ZONES,isGreen,zoneLayout,selectZone,zoneExpired,GREEN_RESET_MS,GREEN_SIZE,LEGACY_GREEN_SIZE,zoneConfigFor} from './green-zones.js';
 import {nearestResource,harvestResource,resourceRule,findGatherPath,assignSizeTiers,resourceDistance} from './gathering.js';
 import {holdSlot,getHeldSlot,equipmentSnapshot,restoreEquipment} from './inventory.js';
 import {devSettings,setDevSetting,skipToHour} from './dev-settings.js';
@@ -23,10 +23,10 @@ import {createFarm,farmTarget,terrainSurface,tileAt} from './farming.js';
 import {createBuilding,BUILD_RECIPES,edgeAt,edgeDistance,nearestBuildTarget,overviewZoom,isFurniture,furnitureRotation,furnitureFootprint} from './building.js';
 let saveStorage=null;try{saveStorage=window.localStorage;}catch{}
 const loadedSave=loadSave(saveStorage),restored=loadedSave.data;
-const requestedZone=new URLSearchParams(location.search).get('zone'),zoneId=restored&&isGreen(requestedZone)?requestedZone:'home',away=zoneId!=='home',zoneConfig=away?GREEN_ZONES[zoneId]:null;
+const requestedZone=new URLSearchParams(location.search).get('zone'),zoneId=restored&&isGreen(requestedZone)?requestedZone:'home',away=zoneId!=='home';
 const zones={...(restored?.zones||{})};if(isGreen(restored?.activeZone)&&restored.activeZone!==zoneId&&zones[restored.activeZone])zones[restored.activeZone]={...zones[restored.activeZone],leftAt:Date.now()};
 if(away)zones[zoneId]=selectZone(zoneId,zones[zoneId],Date.now(),Math.floor(Math.random()*4294967296));
-const expedition=away?zones[zoneId]:null,layout=away?zoneLayout(zoneId,expedition.seed,expedition.layoutSize??LEGACY_GREEN_SIZE):null;
+const expedition=away?zones[zoneId]:null,zoneConfig=away?zoneConfigFor(zoneId,expedition.revision??1):null,layout=away?zoneLayout(zoneId,expedition.seed,expedition.layoutSize??LEGACY_GREEN_SIZE,expedition.revision??1):null;
 const SIZE=away?GREEN_SIZE:36, HALF=SIZE/2, STEP=.5, WATER=-0.75, SEED=away?expedition.seed:9327;
 const BUILD_TILE=1, SPAWN_CLEAR=2.5, SPAWN_X=0, SPAWN_Z=0;
 const PLAYER_SCALE=.64, PLAYER_RADIUS=.19, PLAYER_SPEED=4.3, TREE_LIMIT=18; // 36 x 36 one-unit tiles; construction is not implemented yet.
@@ -881,7 +881,7 @@ document.addEventListener('inventory-consume',e=>{const {index,id}=e.detail||{};
 const travelPanel=document.getElementById('travel-panel'),travelButton=document.getElementById('world-travel');
 let exitArmed=true,selectedDestination=zoneId,travelPending=false;
 const destinationNames={home:'Home Woodland',forest:'Mossveil Forest',mountains:'Greycrag Mountains'};
-const destinationDescription={home:'Your permanent sanctuary. Build, farm and store supplies here. 36 × 36 tiles.',forest:'Green expedition • 25 × 25 • Up to 42 Wood and 16 Rock • 3 supply chests.',mountains:'Green expedition • 25 × 25 • Up to 16 Wood and 56 Rock • 3 supply chests.'};
+const destinationDescription={home:'Your permanent sanctuary. Build, farm and store supplies here. 36 × 36 tiles.',forest:'Green expedition • 25 × 25 • Up to 82 Wood and 32 Rock • 3 supply chests.',mountains:'Green expedition • 25 × 25 • Up to 30 Wood and 96 Rock • 3 supply chests.'};
 function refreshTravel(){
  for(const el of travelPanel.querySelectorAll('[data-zone]')){
   const id=el.dataset.zone,record=zones[id],remaining=record?.leftAt!=null?Math.max(0,GREEN_RESET_MS-(Date.now()-record.leftAt)):0;
@@ -912,7 +912,7 @@ document.getElementById('travel-enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.46';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.47';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full')saveNow();}
