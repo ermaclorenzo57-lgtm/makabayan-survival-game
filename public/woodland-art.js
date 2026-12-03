@@ -29,12 +29,56 @@ export function createWoodlandArt(){
   for(const x of [-.19,.19])box(p,trim,x,.113,.365,.034,.019,.19);
   return p;
  }
- const reed=mat(0x59633b),reedTip=mat(0x90754b),dryReed=mat(0x786044),amber=mat(0xb4863e),copper=mat(0x819b73),rust=mat(0x88604c),oreDark=mat(0x494e49);
- function materialNode(type){
-  const p=new T.Group();
-  if(type==='fiber'){for(let i=0;i<9;i++){const x=Math.sin(i*2.4)*.18,z=Math.cos(i*2.4)*.17,h=.32+(i%4)*.09;limb(p,i%3===0?dryReed:reed,[x,0,z],[x*1.4,h,z*1.4],.012,.005);limb(p,reedTip,[x*1.4,h-.05,z*1.4],[x*1.4,h+.055,z*1.4],.022,.009);limb(p,i%3===0?dryReed:reed,[x,h*.35,z],[x+.15,h*.65,z-.08],.018,.003);}}
-  else if(type==='resin'){lump(p,darkWood,0,.075,0,.27,.09,.17,0,.4);for(let i=0;i<5;i++){box(p,bark,-.17+i*.08,.11,.02,.035,.025,.22,0,.4);lump(p,amber,-.16+i*.08,.14,Math.sin(i*2)*.08,.045,.035,.047);}}
-  else{const tint=type==='copper_ore'?copper:rust;lump(p,oreDark,0,.17,0,.31,.21,.27,0,.4,.1);lump(p,rock,-.16,.09,.10,.15,.12,.16,0,.5);for(let i=0;i<6;i++){const angle=i*1.9;box(p,tint,Math.cos(angle)*.19,.17+(i%3)*.045,Math.sin(angle)*.16,.12,.05,.09,.35,angle,.4);}}
+ // Resource silhouettes are authored independently, not recolored copies.
+ const reed=mat(0x697a43),reedTip=mat(0xc1a06a),dryReed=mat(0x896b43),reedShade=mat(0x465231),amber=mat(0xb4863e);
+ const oreDark=mat(0x343b3c),oreSlate=mat(0x515b5b),rust=mat(0xb16a40),rustLight=mat(0xd09665),ironFace=mat(0x71504a);
+ const copperHost=mat(0x4d5149),copper=mat(0x458b78),copperLight=mat(0x8ac5a3),copperOchre=mat(0x9e6b46);
+ const shardGeo=new T.IcosahedronGeometry(1,0);
+ function shard(p,m,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){return mesh(p,shardGeo,m,x,y,z,sx,sy,sz,rx,ry,rz);}
+ // Folded ribbon leaves with a raised central crease; no billboard dependence.
+ function blade(p,m,x,y,z,angle,length,width,rise){
+  const dx=Math.cos(angle),dz=Math.sin(angle),nx=-dz,nz=dx;
+  const vertices=[x,y,z,x+dx*length*.38+nx*width,y+rise*.68,z+dz*length*.38+nz*width,x+dx*length*.44,y+rise*.80+.025,z+dz*length*.44,x+dx*length*.38-nx*width,y+rise*.68,z+dz*length*.38-nz*width,x+dx*length,y+rise,z+dz*length];
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);geo.computeVertexNormals();
+  const leaf=mesh(p,geo,m,0,0,0,1,1,1);return leaf;
+ }
+ const leaves=[reed,reedShade,dryReed].map(m=>{const copy=m.clone();copy.side=T.DoubleSide;return copy;});
+ function materialNode(type,variant=0){
+  const p=new T.Group(),v=((variant%3)+3)%3;
+  if(type==='fiber'){
+   for(let i=0;i<11;i++){
+    const a=i*2.39996+v*.42,r=.07+(i%4)*.042,x=Math.cos(a)*r,z=Math.sin(a)*r;
+    const height=.69+(i%5)*.088+v*.025,tx=x+Math.cos(a)*.10,tz=z+Math.sin(a)*.10;
+    const stalk=i%3===0?dryReed:reed;
+    limb(p,stalk,[x,0,z],[tx,height,tz],.018,.008);
+    lump(p,reedTip,tx,height+.045,tz,.035,.095,.035,0,a,.10);
+    blade(p,leaves[i%3],x,height*.24,z,a+.45,.27,.039,.24);
+    blade(p,leaves[(i+1)%3],x,height*.48,z,a-1.05,.24,.032,.22);
+   }
+  }else if(type==='resin'){
+   lump(p,darkWood,0,.075,0,.27,.09,.17,0,.4);for(let i=0;i<5;i++){box(p,bark,-.17+i*.08,.11,.02,.035,.025,.22,0,.4);lump(p,amber,-.16+i*.08,.14,Math.sin(i*2)*.08,.045,.035,.047);}
+  }else if(type==='iron_ore'){
+   // Upright angular dark ridge, with broad rusty orange seams and exposed nodules.
+   shard(p,oreDark,-.10,.30,0,.37,.40,.31,.12,.35,-.17);
+   shard(p,oreSlate,.19,.19,-.09,.26,.26,.28,.12,1.3,.28);
+   shard(p,oreDark,-.23,.12,.17,.19,.19,.23,.3,.7,.12);
+   shard(p,ironFace,.02,.38,.10,.23,.24,.18,.18,.4,-.3);
+   for(const [x,y,z,sx,sy,sz,rot] of [[-.20,.46,.15,.19,.15,.12,.4],[.03,.56,.03,.13,.14,.12,-.3],[.24,.31,.13,.17,.12,.12,.7],[-.30,.27,-.08,.14,.18,.13,1.2],[.06,.32,-.25,.17,.13,.11,-.4],[.02,.19,.27,.16,.10,.09,.3]]){
+    shard(p,rust,x,y,z,sx,sy,sz,.22,rot,.24);
+    shard(p,rustLight,x+.025,y+.04,z+.025,sx*.48,sy*.52,sz*.52,.22,rot,.24);
+   }
+  }else if(type==='copper_ore'){
+   // Broad split outcrop with green patina, ochre substrate and a distinct lower silhouette.
+   shard(p,copperHost,-.19,.20,-.08,.36,.26,.29,.18,.55,.18);
+   shard(p,copperHost,.19,.23,.04,.34,.30,.30,.07,1.1,-.18);
+   shard(p,oreSlate,0,.12,.22,.29,.16,.18,.24,.5,.1);
+   shard(p,copperOchre,-.06,.30,-.03,.30,.15,.25,.2,1.2,.18);
+   for(const [x,y,z,sx,sy,sz,rot] of [[-.29,.34,.08,.18,.12,.15,.1],[-.12,.39,-.15,.17,.13,.15,.7],[.12,.43,.04,.18,.12,.17,1.2],[.33,.28,.11,.15,.16,.12,-.6],[.07,.26,.29,.22,.09,.10,.4],[-.34,.20,-.18,.12,.12,.14,1.4],[.22,.32,-.22,.14,.11,.13,.5]]){
+    shard(p,copper,x,y,z,sx,sy,sz,.15,rot,-.15);
+    shard(p,copperLight,x-.018,y+.045,z+.018,sx*.55,sy*.56,sz*.60,.15,rot,-.15);
+   }
+  }
+  if(type==='iron_ore'||type==='copper_ore')p.rotation.y=v*2.094;
   return p;
  }
  function smelter(){
