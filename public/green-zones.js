@@ -1,14 +1,18 @@
 // All numbers are fictional game balance. Layout and loot use independent seeded streams.
 export const GREEN_RESET_MS=600000;
+export const GREEN_SIZE=25,LEGACY_GREEN_SIZE=18;
 export const GREEN_ZONES=Object.freeze({forest:{name:'Mossveil Forest',trees:9,boulders:3,logs:6,rocks:4,berries:4,woodCap:42,rockCap:16},mountains:{name:'Greycrag Mountains',trees:3,boulders:12,logs:4,rocks:8,berries:2,woodCap:16,rockCap:56}});
 export const isGreen=id=>Object.hasOwn(GREEN_ZONES,id);
 function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
-export function zoneLayout(id,seed){
- const cfg=GREEN_ZONES[id],random=rng(seed),cells=[];
- for(let z=-3;z<=3;z++)for(let x=-3;x<=3;x++){if(Math.abs(x)<=1&&Math.abs(z)<=1)continue;cells.push({x:x*2.25+(random()-.5)*.40,z:z*2.25+(random()-.5)*.40});}
+export function zoneLayout(id,seed,layoutSize=GREEN_SIZE){
+ const cfg=GREEN_ZONES[id],random=rng(seed),cells=[],spacing=layoutSize/8;
+ for(let z=-3;z<=3;z++)for(let x=-3;x<=3;x++){if(Math.abs(x)<=1&&Math.abs(z)<=1)continue;cells.push({x:x*spacing+(random()-.5)*.40,z:z*spacing+(random()-.5)*.40});}
  for(let j=cells.length-1;j>0;j--){const k=Math.floor(random()*(j+1));[cells[j],cells[k]]=[cells[k],cells[j]];}
  const take=count=>cells.splice(0,count);
  return {chests:take(3),trees:take(cfg.trees),boulders:take(cfg.boulders),logs:take(cfg.logs),rocks:take(cfg.rocks),berries:take(cfg.berries)};
+}
+function validZonePosition(z){
+ return !!z.player&&['x','z','rotation'].every(k=>Number.isFinite(z.player[k]))&&Math.abs(z.player.x)<=GREEN_SIZE/2&&Math.abs(z.player.z)<=GREEN_SIZE/2&&Math.abs(z.player.rotation)<=1e6&&(z.layoutSize===undefined||[LEGACY_GREEN_SIZE,GREEN_SIZE].includes(z.layoutSize));
 }
 // Raw wood and rock excluded from loot: per-layout resource ceilings remain exact.
 const TABLE={forest:[['berries',1,5,25],['ragged_fabric',1,3,24],['plank',1,3,18],['coal',1,2,11],['animal_hide',1,2,12],['leather_strips',1,2,6],['water_pouch_full',1,1,4]],mountains:[['ragged_fabric',1,3,24],['cut_stone',1,3,22],['coal',1,4,20],['berries',1,4,14],['plank',1,2,10],['leather_strips',1,2,6],['water_pouch_full',1,1,4]]};
@@ -19,13 +23,13 @@ export function rollLoot(id,seed,index){
  return result;
 }
 export function zoneExpired(record,now){return !!record&&record.leftAt!==null&&now-record.leftAt>=GREEN_RESET_MS;}
-export function freshZone(id,seed){return {seed:seed>>>0,leftAt:null,player:{x:0,z:0,rotation:0},resources:[],berryRegrow:{},chests:Array.from({length:3},(_,j)=>{const slots=rollLoot(id,seed,j);return Array.from({length:12},(_,k)=>slots[k]||null);})};}
+export function freshZone(id,seed){return {seed:seed>>>0,layoutSize:GREEN_SIZE,leftAt:null,player:{x:0,z:0,rotation:0},resources:[],berryRegrow:{},chests:Array.from({length:3},(_,j)=>{const slots=rollLoot(id,seed,j);return Array.from({length:12},(_,k)=>slots[k]||null);})};}
 export function selectZone(id,record,now,newSeed){return !record||zoneExpired(record,now)?freshZone(id,newSeed===record?.seed?(newSeed+1)>>>0:newSeed):{...record,leftAt:null};}
 export function validateZones(zones,validItem){
  if(!zones||typeof zones!=='object'||Array.isArray(zones))return false;
  for(const [id,z] of Object.entries(zones)){
   if(!isGreen(id)||!z||!Number.isInteger(z.seed)||z.seed<0||z.seed>4294967295||!(z.leftAt===null||Number.isFinite(z.leftAt)&&z.leftAt>=0&&z.leftAt<=8.64e15))return false;
-  if(!z.player||!['x','z','rotation'].every(k=>Number.isFinite(z.player[k]))||Math.abs(z.player.x)>9||Math.abs(z.player.z)>9||Math.abs(z.player.rotation)>1e6)return false;
+  if(!validZonePosition(z))return false;
   if(!Array.isArray(z.resources)||z.resources.length>60||!z.resources.every(r=>r&&typeof r.id==='string'&&r.id.length<80&&Number.isInteger(r.hits)&&r.hits>=0&&r.hits<=5&&typeof r.ripe==='boolean'&&Number.isInteger(r.quantity)&&r.quantity>=0&&r.quantity<=5)||new Set(z.resources.map(r=>r.id)).size!==z.resources.length)return false;
   if(!Array.isArray(z.chests)||z.chests.length!==3||!z.chests.every(c=>Array.isArray(c)&&c.length===12&&c.every(validItem)))return false;
  }

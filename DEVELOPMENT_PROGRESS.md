@@ -5,7 +5,7 @@
 - Project: Makabayan Survival, original Philippine-inspired semi-realistic dark fantasy survival RPG; isometric, zone-based gameplay inspired by Last Day on Earth and Frostborn, not a copy of their assets.
 - Repository: https://github.com/ermaclorenzo57-lgtm/makabayan-survival-game (production branch: main).
 - Official live game URL (provided by the owner): https://makabayan-survival-game.pages.dev/
-- Latest gameplay version: v0.1.45 — Boundary Exit and World Atlas. Previous verified character asset commit: 6b5ea72633bd863eeafd54e2032ffa6f163c5613.
+- Latest gameplay version: v0.1.46 — Larger Green Expeditions. Previous verified character asset commit: 6b5ea72633bd863eeafd54e2032ffa6f163c5613.
 - Source: public/index.html (HTML, HUD, touch controls, pinned Three.js import map); public/world.js (terrain, resources, rendering, movement, collision, minimap); public/tree-models.js (seeded procedural tree geometry data); public/bush-models.js (seeded branch, leaf and berry geometry data); public/inventory.js (16-slot state and backpack HUD); public/quick-slots.js (quick-slot references); public/grass-models.js (seeded blade geometry); public/gathering.js (proximity, harvesting, auto pathfinding); public/day-night.js (session clock and lighting curves); public/crafting.js (crafting UI), public/crafting-rules.js (recipe and durability balance); public/farming.js (tile state and water actions); public/building.js (grid structure state and validation); public/item-icons.js and public/assets/items/*.svg (original item illustrations, display names and lore). Static Cloudflare Pages hosting; no backend or build dependencies yet. Player GLB committed at public/assets/character_medieval_arms_down.glb; placeholder fallback on load failure.
 - Current design baseline: 36 x 36 one-unit tiles; 18 scattered trees (six per size tier, five branching variants including four leafless deadwood trees; distinct height/trunk/branch profiles; no spherical canopies), eight scattered berry bushes (four individual-leaf variants, harvestable once for three berries each), 32 ordinary shrubs (three individual-leaf variants), small spawn clearing, pond, paths, 13 mineable boulders (four angular rock variants, three size tiers), up to 12 loose rocks and 10 fallen logs (independent seeded placements), three dark tapered grass tuft variants, dark moss/soil, nonblocking ground litter, animated textured charcoal-gray exterior mist and marked exit boundary. Player scale 0.64, radius 0.19, speed 4.3, default orthographic half-height 10.5. Do not revert to earlier map sizes or tree densities from the historical notes.
 - Prioritize open buildable-looking space, natural variation, tile-relative proportions, resource readability and mobile browser performance.
@@ -384,6 +384,12 @@ Status: inventory source prepared and committed with this checkpoint; live brows
 - Validation: six pure boundary predicate cases passed (home/green, outward crossing, idle, inward, disarmed); checked exact edit anchors, marker IDs and confirmation wiring. Live browser, mobile layout, visual QA and deployment still pending. No save schema change or world reset. Updated AGENTS.md and stale checkpoint language.
 - Changed public/world.js, public/index.html, AGENTS.md and DEVELOPMENT_PROGRESS.md.
 
+## v0.1.46 — Larger green expeditions (2026-12-03)
+- Owner size request interpreted as both green resource zones: 25 × 25 tiles (625 each), up from 18 × 18 (324); Home Woodland stays 36 × 36. Shared size constant drives terrain, minimap, movement bounds and exit boundary; atlas descriptions updated.
+- Fresh expeditions spread the same resource and chest counts over the larger grid. Old saved expeditions retain original seeded resource locations, depletion and loot until normal ten-minute refresh; new records carry layoutSize=25. Save validation accepts player coordinates within new zone bounds and optional 18/25 layout size; no reset or new resource caps.
+- Validation: 400 deterministic layout cases across both zones, coordinate bounds, unique positions, same counts, outer placement, four legacy/new position validation cases. Live browser and deployment not verified. No new reference research for owner-directed numeric resize; previous zone design references retained.
+- Changed public/green-zones.js, public/world.js, AGENTS.md and DEVELOPMENT_PROGRESS.md.
+
 ## Deploy
 Cloudflare Pages > import existing Git repository > makabayan-survival-game.
 Production branch main; framework None; build command exit 0; output directory public; root directory repository root; no environment variables.
@@ -397,4 +403,4 @@ Cloudflare Pages deploys the static files, and the browser loads Three.js from t
 5. Inspect terrain edges, lighting and vegetation appearance.
 
 ## Next checkpoint
-Verify v0.1.45 boundary and atlas on desktop and Android, then expand material progression and improve terrain realism, occlusion and mobile performance. Preserve already implemented animation, gathering, construction, persistence and travel.
+Verify v0.1.46 enlarged zones, boundary and atlas on desktop and Android, then expand material progression and improve terrain realism, occlusion and mobile performance. Preserve already implemented animation, gathering, construction, persistence and travel.
