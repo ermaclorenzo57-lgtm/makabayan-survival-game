@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {PROP_EVENTS,propAt} from './avatar-events.js';
+import {motionClip,clipRate} from './locomotion.js';
 // Visual state only: inventory, world actions and saves remain authoritative.
 export function createAvatarController(model,clips,props){
  const mixer=new T.AnimationMixer(model),actions=new Map(clips.map(c=>[c.name,mixer.clipAction(c)])),grip=model.getObjectByName('Grip_R');
@@ -28,17 +29,17 @@ export function createAvatarController(model,clips,props){
  }
  function cancel(){finishContact();remaining=0;override=null;shot=null;}
  return {trigger,cancel,get busy(){return remaining>0;},get name(){return name;},
- update(dt,speed,held,exhausted,crafting=false){
+ update(dt,speed,held,exhausted,crafting=false,motion={}){
   if(!Number.isFinite(dt)||dt<=0)return;
   held=held||null;const changed=lastHeld!==undefined&&held!==lastHeld,previous=lastHeld;lastHeld=held;
-  const moving=speed>.12;
-  if(moving)cancel();
-  if(!moving&&!crafting&&changed&&!remaining)trigger(held?(previous?'switch_item':'equip'):'unequip',held,{previous});
+  const moving=speed>.12,turning=Boolean(motion.turn),movement=motionClip({...motion,speed});
+  if(moving||turning)cancel();
+  if(!moving&&!turning&&!crafting&&changed&&!remaining)trigger(held?(previous?'switch_item':'equip'):'unequip',held,{previous});
   if(remaining>0){show(propAt(shot.clip,shot.time,shot.item,shot.previous));}
   else{
-   const next=moving?(speed>2?'run':'walk'):crafting?'craft':exhausted?'exhausted_idle':held==='axe'?'hold_hatchet':held==='pickaxe'?'hold_pickaxe':['wood','berries'].includes(held)?'hold_resource':'idle';
+   const next=(moving||turning)?movement||'idle':crafting?'craft':movement|| (exhausted?'exhausted_idle':held==='axe'?'hold_hatchet':held==='pickaxe'?'hold_pickaxe':['wood','berries'].includes(held)?'hold_resource':'idle');
    if(!play(next))play('idle');
-   if(active)active.setEffectiveTimeScale(moving?Math.max(.5,Math.min(2,speed/(next==='run'?2.8:1.4))):1);
+   if(active)active.setEffectiveTimeScale(moving?clipRate(name,speed):1);
    show(crafting&&!moving?null:held);
   }
   mixer.update(dt);
