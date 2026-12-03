@@ -20,6 +20,7 @@ export function gatherBerry(nodes,position,inventory,radius=1.45){
 }
 
 export const RESOURCE_RULES={"tree":{"label":"Chop","id":"wood","name":"Wood","tool":"axe","hits":3},"loose_rock":{"label":"Pick up Rock","id":"rock","name":"Rock","tool":null,"hits":1},"berry_bush":{"label":"Gather","id":"berries","name":"Berries","tool":null,"hits":1},"boulder":{"label":"Mine","id":"rock","name":"Rock","tool":"pickaxe","hits":3},"loose_log":{"label":"Pick up Log","id":"wood","name":"Wood","tool":null,"hits":1},"cloth":{"label":"Salvage linen","id":"ragged_fabric","name":"Tattered Linen","tool":null,"hits":1},"cart":{"label":"Salvage caravan","id":"ragged_fabric","name":"Tattered Linen","tool":null,"hits":1},"deer":{"label":"Attack woodland stag","id":"raw_meat","name":"Raw Venison","tool":null,"hits":DEER_HEALTH}};
+Object.assign(RESOURCE_RULES,{fiber:{label:'Gather fiber',id:'fiber',name:'Mistwoven Fiber',tool:null,hits:1},resin:{label:'Gather resin',id:'resin',name:'Amber Resin',tool:null,hits:1},iron_ore:{label:'Mine iron deposit',id:'iron_ore',name:'Iron Ore',tool:'pickaxe',hits:3},copper_ore:{label:'Mine copper deposit',id:'copper_ore',name:'Copper Ore',tool:'pickaxe',hits:3}});
 export function resourceDistance(n,p){return n.type==='cart'?Math.hypot(Math.max(0,Math.abs(n.x-p.x)-1.5),Math.max(0,Math.abs(n.z-p.z)-1.5)):Math.hypot(n.x-p.x,n.z-p.z);}
 export function nearestResource(nodes,position,radius=1.45){
  let nearest=null,best=radius*radius;

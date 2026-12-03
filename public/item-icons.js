@@ -24,11 +24,29 @@ export const ITEM_ICONS=Object.freeze({
   "spear": "./assets/items/spear.svg",
   "wood": "./assets/items/wood.svg",
   "rock": "./assets/items/rock.svg",
-  "berries": "./assets/items/berries.svg"
+  "berries": "./assets/items/berries.svg",
+  "fiber": "./assets/items/fiber.svg",
+  "resin": "./assets/items/resin.svg",
+  "rope": "./assets/items/rope.svg",
+  "copper_ore": "./assets/items/copper_ore.svg",
+  "iron_ore": "./assets/items/iron_ore.svg",
+  "copper_ingot": "./assets/items/copper_ingot.svg",
+  "iron_ingot": "./assets/items/iron_ingot.svg",
+  "leather": "./assets/items/leather.svg",
+  "smelter": "./assets/items/smelter.svg"
 });
-export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",water_pouch_full:"Filled Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",bedroll:"Wanderer's Bedroll",cut_stone:"Cut Stone",spear:"Thornwood Spear",wood:'Wood',rock:'Rock',berries:'Berries'});
+export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",water_pouch_full:"Filled Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",bedroll:"Wanderer's Bedroll",cut_stone:"Cut Stone",spear:"Thornwood Spear",wood:'Wood',rock:'Rock',berries:'Berries',fiber:"Mistwoven Fiber",resin:"Amber Resin",rope:"Twisted Rope",copper_ore:"Copper Ore",iron_ore:"Iron Ore",copper_ingot:"Copper Ingot",iron_ingot:"Iron Ingot",leather:"Cured Leather",smelter:"Ashstone Smelter"});
 // Original in-world lore; descriptive flavor is separate from implemented mechanics.
 export const ITEM_LORE=Object.freeze({
+  fiber:{"category":"Raw material","description":"Pale reed strands from beneath the woodland mist.","use":"Gather by hand in green expeditions; craft Twisted Rope."},
+  resin:{"category":"Raw material","description":"Golden droplets hardened on fallen woodland bark.","use":"Gather by hand in green expeditions; used in the waterskin recipe."},
+  rope:{"category":"Refined material","description":"Braided strands coiled by the old village weavers.","use":"Craft from Mistwoven Fiber; used in the bedroll recipe."},
+  copper_ore:{"category":"Raw mineral","description":"Muted green veins mark this fragment of the hills.","use":"Gather from deposits in Greycrag; refine at the Ashstone Smelter."},
+  iron_ore:{"category":"Raw mineral","description":"Dark mineral seams flecked with rust.","use":"Gather from deposits in green expeditions; refine at the Ashstone Smelter."},
+  copper_ingot:{"category":"Refined material","description":"A dull copper casting bearing an old settlement seal.","use":"Produced at the smelter; stockpile for future progression."},
+  iron_ingot:{"category":"Refined material","description":"A compact gray casting from the ash-darkened workshop.","use":"Produced at the smelter; stockpile for future progression."},
+  leather:{"category":"Refined material","description":"A supple sheet finished by the village tanners.","use":"Produced from Leather Strips; stockpile for future progression."},
+  smelter:{"category":"Workstation","description":"A soot-darkened workshop from the mountain villages.","use":"Place on clear ground or a floor; refine virtual ores into ingots."},
   "axe": {
     "category": "Gathering tool",
     "description": "A chipped stone head bound to timber from a forgotten village. Every fallen tree buys another night beneath a roof, but the woodland never forgets what is taken.",
@@ -75,7 +93,7 @@ export const ITEM_LORE=Object.freeze({
     "use": "Eat to restore 8 character hunger, 4 thirst and 3 health points. Bushes regrow after a short interval."
   }
 });
-export const ITEM_TIERS=Object.freeze(Object.fromEntries(Object.keys(ITEM_NAMES).map(id=>[id,['chest2'].includes(id)?3:['plank','cut_stone','leather_strips','coal','woodbench','tanning_table','stone_table','chest','bedroll','water_pouch_full','cooked_meat'].includes(id)?2:1])));
+export const ITEM_TIERS=Object.freeze(Object.fromEntries(Object.keys(ITEM_NAMES).map(id=>[id,['chest2','copper_ingot','iron_ingot'].includes(id)?3:['rope','leather','copper_ore','iron_ore','smelter','plank','cut_stone','leather_strips','coal','woodbench','tanning_table','stone_table','chest','bedroll','water_pouch_full','cooked_meat'].includes(id)?2:1])));
 export const itemTier=id=>ITEM_TIERS[id]||0;
 export function getItemLore(id){return Object.hasOwn(ITEM_LORE,id)?ITEM_LORE[id]:null;}
 export function renderItemIcon(element,id){

@@ -29,5 +29,20 @@ export function createWoodlandArt(){
   for(const x of [-.19,.19])box(p,trim,x,.113,.365,.034,.019,.19);
   return p;
  }
- return {pump,cart,bundle,deer,crow,hearth,tanning,masonry,bedroll};
+ const reed=mat(0x69784b),reedTip=mat(0xbaa47a),amber=mat(0xb4863e),copper=mat(0x819b73),rust=mat(0x88604c),oreDark=mat(0x494e49);
+ function materialNode(type){
+  const p=new T.Group();
+  if(type==='fiber'){for(let i=0;i<9;i++){const x=Math.sin(i*2.4)*.18,z=Math.cos(i*2.4)*.17,h=.24+(i%4)*.075;limb(p,reed,[x,0,z],[x*1.4,h,z*1.4],.012,.005);limb(p,reedTip,[x*1.4,h-.05,z*1.4],[x*1.4,h+.055,z*1.4],.022,.009);limb(p,reed,[x,h*.35,z],[x+.11,h*.65,z-.08],.012,.003);}}
+  else if(type==='resin'){lump(p,darkWood,0,.075,0,.27,.09,.17,0,.4);for(let i=0;i<5;i++){box(p,bark,-.17+i*.08,.11,.02,.035,.025,.22,0,.4);lump(p,amber,-.16+i*.08,.14,Math.sin(i*2)*.08,.045,.035,.047);}}
+  else{const tint=type==='copper_ore'?copper:rust;lump(p,oreDark,0,.17,0,.31,.21,.27,0,.4,.1);lump(p,rock,-.16,.09,.10,.15,.12,.16,0,.5);for(let i=0;i<6;i++){const angle=i*1.9;box(p,tint,Math.cos(angle)*.19,.17+(i%3)*.045,Math.sin(angle)*.16,.12,.05,.09,.35,angle,.4);}}
+  return p;
+ }
+ function smelter(){
+  const p=new T.Group(),soot=mat(0x3d4039),brick=mat(0x706958),rim=mat(0x96917e);
+  box(p,soot,0,.055,0,.78,.11,.73);
+  for(let r=0;r<4;r++)for(let i=0;i<9;i++){const ang=(i+.5*(r%2))*Math.PI*2/9;if(r<2&&Math.cos(ang)>.65)continue;const rad=.29-r*.024;box(p,(i+r)%3?brick:rock,Math.sin(ang)*rad,.13+r*.12,Math.cos(ang)*rad,.23,.115,.18,0,ang,.025*Math.sin(i));}
+  box(p,soot,0,.19,.13,.32,.24,.25);lump(p,ember,0,.13,.245,.105,.04,.075);box(p,rim,0,.36,.285,.34,.07,.14);
+  mesh(p,cylGeo,soot,0,.62,-.035,.16,.24,.16);mesh(p,cylGeo,rim,0,.74,-.035,.19,.055,.19);return p;
+ }
+ return {pump,cart,bundle,deer,crow,hearth,tanning,masonry,bedroll,materialNode,smelter};
 }

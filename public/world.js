@@ -536,7 +536,7 @@ function drawBuildPiece(p){
  function board(x,y,z,w,h,d,mat,rz=0,ry=0){parts[mat].push({x,y,z,w,h,d,rz,ry});}
  function finish(){const obj=new T.Object3D();parts.forEach((list,i)=>{if(!list.length)return;const mesh=new T.InstancedMesh(buildBoxGeo,buildTimber[i],list.length);list.forEach((a,j)=>{obj.position.set(a.x,a.y,a.z);obj.rotation.set(0,a.ry,a.rz);obj.scale.set(a.w,a.h,a.d);obj.updateMatrix();mesh.setMatrixAt(j,obj.matrix);});mesh.castShadow=true;mesh.receiveShadow=true;mesh.computeBoundingSphere();g.add(mesh);});}
  if(p.type==='bedroll'){g.position.set(p.x+.5,furnitureY(p),p.z+.5);g.add(woodlandArt.bedroll());return;}
- if(p.type==='campfire'||p.type==='tanning_table'||p.type==='stone_table'){g.position.set(p.x+.5,furnitureY(p),p.z+.5);g.add(p.type==='campfire'?woodlandArt.hearth():p.type==='stone_table'?woodlandArt.masonry():woodlandArt.tanning());return;}
+ if(p.type==='smelter'||p.type==='campfire'||p.type==='tanning_table'||p.type==='stone_table'){g.position.set(p.x+.5,furnitureY(p),p.z+.5);g.add(p.type==='smelter'?woodlandArt.smelter():p.type==='campfire'?woodlandArt.hearth():p.type==='stone_table'?woodlandArt.masonry():woodlandArt.tanning());return;}
  if(p.type==='woodbench'){
   g.position.set(p.x+.5,floorY(p),p.z+.5);
   // Carpenter's trestle, weathered top, cross braces, wooden clamp and plank stock.
@@ -601,7 +601,7 @@ if(ruinOrigin){const {x,z}=ruinOrigin;for(let dz=0;dz<2;dz++)for(let dx=0;dx<3;d
 
 // Add scenery without changing the original resource RNG, or overwriting existing constructions.
 const wildlifeRand=random(SEED+8801),landmarks={pump:null,cart:null},deerNodes=[],crows=[];
-const oldResourceState=new Map((restored?.resources||[]).map(n=>[n.id,n]));
+const oldResourceState=new Map(((away?expedition.resources:restored?.resources)||[]).map(n=>[n.id,n]));
 function reservedTile(t){return building.floors.has(t.key)||building.benches.has(t.key)||building.chests.has(t.key)||farm.get(t)||[0,1,2,3].some(i=>building.edges.has(edgeAt(t,i).key));}
 function validScenery(t){return !reservedTile(t)&&clearTile(t,true)&&Math.hypot(t.x+.5-player.position.x,t.z+.5-player.position.z)>1.6;}
 function findScenery(preferredX,preferredZ){const ts=[];for(let z=-13;z<=12;z++)for(let x=-13;x<=12;x++)ts.push(tileAt(x,z));ts.sort((a,b)=>(a.x+.5-preferredX)**2+(a.z+.5-preferredZ)**2-((b.x+.5-preferredX)**2+(b.z+.5-preferredZ)**2));const t=ts.find(validScenery);return t?{x:t.x+.5,z:t.z+.5}:null;}
@@ -621,6 +621,7 @@ for(let i=0;i<(away?0:3);i++){const point=findScenery(-7+i*7,5+i);addSceneryReso
 for(let i=0;i<(away?0:3);i++){const point=findScenery(-8+i*7,-5-i*2),n=addSceneryResource('stag-'+i,'deer',point,2,woodlandArt.deer());if(n){n.origin={x:n.x,z:n.z};n.phase=wildlifeRand()*6.28;deerNodes.push(n);}}
 const lootChests=[];
 if(away){
+ for(const type of ['fiber','resin','iron_ore','copper_ore'])for(const [i,point] of (layout[type]||[]).entries())addSceneryResource(type+'-'+i,type,point,type==='fiber'?3:type==='resin'?2:3,woodlandArt.materialNode(type),type.endsWith('_ore')?.28:0);
  for(let j=0;j<3;j++){const point=layout.chests[j],storage=createInventory(12);storage.restore(expedition.chests[j]);const root=new T.Group();root.position.set(point.x,height(point.x,point.z),point.z);root.rotation.y=(j+SEED%4)*Math.PI/2;
  // Weathered timber fallback; original chest asset replaces it asynchronously.
  const box=new T.Mesh(new T.BoxGeometry(.74,.36,.46),buildTimber[1]);box.position.y=.18;box.castShadow=true;root.add(box);const lid=new T.Mesh(new T.BoxGeometry(.78,.12,.48),buildTimber[2]);lid.position.y=.39;lid.castShadow=true;root.add(lid);for(const x of [-.24,.24]){const band=new T.Mesh(new T.BoxGeometry(.06,.45,.49),buildTimber[5]);band.position.set(x,.225,0);root.add(band);}
@@ -797,7 +798,7 @@ function pickup(){
   // Inventory/resource state has already committed; only visual removal is delayed.
   // Cancel or completion always resolves the callback. Missing asset/clip uses immediate removal.
   const onContact=picked?()=>hideHarvested(node):null;
-  const animations={tree:['chop_tree','axe'],boulder:['mine_boulder','pickaxe'],loose_rock:['pickup_rock',null],loose_log:['pickup_log','wood'],berry_bush:['gather_berries','berries']};
+  const animations={fiber:['gather_berries',null],resin:['pickup_rock',null],iron_ore:['mine_boulder','pickaxe'],copper_ore:['mine_boulder','pickaxe'],tree:['chop_tree','axe'],boulder:['mine_boulder','pickaxe'],loose_rock:['pickup_rock',null],loose_log:['pickup_log','wood'],berry_bush:['gather_berries','berries']};
   const entry=node.type==='deer'?[heldBefore==='spear'?'melee_attack':(alternateGesture=!alternateGesture)?'punch_left':'punch_right',null]:animations[node.type];let played=false;
   if(entry){const dx=node.x-player.position.x,dz=node.z-player.position.z;if(Math.hypot(dx,dz)>.05)player.rotation.y=Math.atan2(dx,dz);played=avatarAction(entry[0],entry[1],{onContact});}
   if(!played&&onContact)onContact();saveNow();
@@ -912,7 +913,7 @@ document.getElementById('travel-enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.48';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.49';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full')saveNow();}

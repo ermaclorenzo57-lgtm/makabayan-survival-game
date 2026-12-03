@@ -46,7 +46,7 @@ export function createInventory(capacity=16){
   commit(next,map);return true;
  }
  function sort(){
-  const order=['axe','pickaxe','hoe','watering_can','chest','chest2','woodbench','campfire','tanning_table','stone_table','bedroll','spear','water_pouch','water_pouch_full','wood','plank','rock','cut_stone','ragged_fabric','coal','animal_hide','leather_strips','berries','raw_meat','cooked_meat'],rank=id=>{const i=order.indexOf(id);return i<0?order.length:i;};
+  const order=['axe','pickaxe','hoe','watering_can','chest','chest2','woodbench','campfire','tanning_table','stone_table','smelter','bedroll','spear','water_pouch','water_pouch_full','wood','plank','rock','cut_stone','ragged_fabric','coal','animal_hide','leather_strips','leather','fiber','resin','rope','copper_ore','iron_ore','copper_ingot','iron_ingot','berries','raw_meat','cooked_meat'],rank=id=>{const i=order.indexOf(id);return i<0?order.length:i;};
   const sorted=snapshot().map((item,index)=>({item,index})).filter(e=>e.item).sort((a,b)=>rank(a.item.id)-rank(b.item.id)||a.item.name.localeCompare(b.item.name)||a.index-b.index);
   const next=Array(capacity).fill(null),map=Array(capacity).fill(-1);let cursor=0;
   for(const {item,index} of sorted){let dest=-1;if(stackable(item)&&cursor&&next[cursor-1]?.id===item.id&&next[cursor-1].count<20){const n=Math.min(item.count,20-next[cursor-1].count);next[cursor-1].count+=n;item.count-=n;dest=cursor-1;}if(item.count){dest=cursor;next[cursor++]=item;}map[index]=dest;}
@@ -82,7 +82,7 @@ function mountInventory(inventory){
   if(!button||!panel||!grid||!close||!title||!info||!lorePanel||!category||!description||!use)return;
   let selected=-1,slots=inventory.snapshot(),drag=null,suppressClick=false;
   const handDrop=document.getElementById('bag-hand-drop'),placeItem=document.getElementById('bag-place'),useItem=document.getElementById('bag-consume');
-  const placeable=id=>['chest','chest2','woodbench','campfire','tanning_table','stone_table','bedroll'].includes(id);
+  const placeable=id=>['chest','chest2','woodbench','campfire','tanning_table','stone_table','bedroll','smelter'].includes(id);
   const ghost=document.createElement('div');ghost.className='bag-drag-ghost';ghost.hidden=true;panel.append(ghost);
   const cells=Array.from({length:inventory.capacity},(_,index)=>{
     const cell=document.createElement('button');cell.type='button';cell.className='bag-slot';cell.dataset.bagIndex=String(index);cell.setAttribute('aria-pressed','false');
