@@ -4,6 +4,7 @@ import {chestCapacity} from './crafting-rules.js';
 import {createWoodbench} from './woodbench.js';
 import {createStation,isStation} from './stations.js';
 export const BUILD_RECIPES=Object.freeze({floor:{wood:2},wall:{wood:2},door:{wood:3},window:{wood:2,rock:1},chest:{chest:1},chest2:{chest2:1},woodbench:{woodbench:1},campfire:{campfire:1},tanning_table:{tanning_table:1},stone_table:{stone_table:1},bedroll:{bedroll:1},smelter:{smelter:1}});
+export const WALL_UPGRADE_COST=Object.freeze({plank:3,nails:2,rope:1});
 export function edgeAt(t,side){const s=((side%4)+4)%4,axis=s%2===0?'x':'z',x=t.x+(s===1?1:0),z=t.z+(s===2?1:0);return {x,z,axis,key:axis+':'+x+','+z};}
 export function edgeDistance(x,z,e){const a=e.axis==='x'?x-e.x:z-e.z,b=e.axis==='x'?z-e.z:x-e.x;return Math.hypot(a-Math.max(0,Math.min(1,a)),b);}
 export const isFurniture=type=>['chest','chest2','woodbench'].includes(type)||isStation(type);
@@ -30,11 +31,13 @@ export function createBuilding(){
   if(player&&edgeDistance(player.x,player.z,e)<.27)return 'Move away from edge';
   return '';
  }
+ function upgradeError(key,player){const e=edges.get(key);if(!e||e.type!=='wall')return 'Select a Roughwood wall';if(e.ruined)return 'Rebuild the ruined wall first';if(e.level!==1)return 'Already Timberguard';if(!support(e))return 'Build a floor first';if(player&&edgeDistance(player.x,player.z,e)<.27)return 'Move away from wall';return '';}
+ function upgradeWall(key,player,inventory,free=false){const error=upgradeError(key,player);if(error)return {error};if(!free&&!inventory.spend(WALL_UPGRADE_COST))return {error:'Not enough materials'};const piece=edges.get(key);piece.level=2;return {piece};}
  function seed(type,t,side=0,ruined=false){if(type==='woodbench'||isStation(type)){const p={...t,key:type+':'+t.key,type,level:1,rotation:furnitureRotation(side),processor:type==='woodbench'?createWoodbench():createStation(type)};benches.set(t.key,p);return p;}if(type==='chest'||type==='chest2'){const level=type==='chest2'?2:1;const p={...t,key:'chest:'+t.key,type:'chest',level,rotation:furnitureRotation(side),storage:createInventory(chestCapacity(level))};chests.set(t.key,p);return p;}const p=type==='floor'?{...t,type,level:1}:{...edgeAt(t,side),type,level:1,ruined,open:false};(type==='floor'?floors:edges).set(p.key,p);return p;}
  function pieceAt(key){return floors.get(key)||edges.get(key)||(typeof key==='string'&&key.startsWith('chest:')?chests.get(key.slice(6)):null)||(typeof key==='string'&&key.includes(':')?(()=>{const p=benches.get(key.slice(key.indexOf(':')+1));return p?.key===key?p:null;})():null)||null;}
  function destroyError(key){const p=pieceAt(key);if(!p)return 'Select a structure';if(p.type==='chest'&&p.storage.snapshot().some(Boolean))return 'Empty chest before destroying';if(p.processor&&!p.processor.empty())return 'Collect workstation materials first';if(p.type==='floor'){if(benches.has(p.key))return 'Move or remove workstation first';if(chests.has(p.key))return 'Remove chest first';for(let s=0;s<4;s++){const e=edges.get(edgeAt(p,s).key);if(!e)continue;const other=tileAt(p.x+[0,1,0,-1][s],p.z+[-1,0,1,0][s]);if(!floors.has(other.key))return 'Remove unsupported wall, door or window first';}}return '';}
  function moveError(key,t,rotation,player,clear=()=>false){const p=pieceAt(key);if(!p||!isFurniture(p.type))return 'Select furniture or workstation';return furnitureError(p.type,t,rotation,player,p,clear);}
- return {floors,edges,chests,benches,validate,seed,pieceAt,destroyError,moveError,
+ return {floors,edges,chests,benches,validate,seed,pieceAt,destroyError,moveError,upgradeError,upgradeWall,
   moveFurniture(key,t,rotation,player,clear=()=>false){
    const error=moveError(key,t,rotation,player,clear);if(error)return {error};
    const p=pieceAt(key),oldKey=p.key,map=p.type==='chest'?chests:benches;
