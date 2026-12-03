@@ -5,7 +5,7 @@
 - Project: Makabayan Survival, original Philippine-inspired semi-realistic dark fantasy survival RPG; isometric, zone-based gameplay inspired by Last Day on Earth and Frostborn, not a copy of their assets.
 - Repository: https://github.com/ermaclorenzo57-lgtm/makabayan-survival-game (production branch: main).
 - Official live game URL (provided by the owner): https://makabayan-survival-game.pages.dev/
-- Latest gameplay version: v0.1.47 — Richer Green Expeditions. Previous verified character asset commit: 6b5ea72633bd863eeafd54e2032ffa6f163c5613.
+- Latest gameplay version: v0.1.48 — Inventory Destruction. Previous verified character asset commit: 6b5ea72633bd863eeafd54e2032ffa6f163c5613.
 - Source: public/index.html (HTML, HUD, touch controls, pinned Three.js import map); public/world.js (terrain, resources, rendering, movement, collision, minimap); public/tree-models.js (seeded procedural tree geometry data); public/bush-models.js (seeded branch, leaf and berry geometry data); public/inventory.js (16-slot state and backpack HUD); public/quick-slots.js (quick-slot references); public/grass-models.js (seeded blade geometry); public/gathering.js (proximity, harvesting, auto pathfinding); public/day-night.js (session clock and lighting curves); public/crafting.js (crafting UI), public/crafting-rules.js (recipe and durability balance); public/farming.js (tile state and water actions); public/building.js (grid structure state and validation); public/item-icons.js and public/assets/items/*.svg (original item illustrations, display names and lore). Static Cloudflare Pages hosting; no backend or build dependencies yet. Player GLB committed at public/assets/character_medieval_arms_down.glb; placeholder fallback on load failure.
 - Current design baseline: 36 x 36 one-unit tiles; 18 scattered trees (six per size tier, five branching variants including four leafless deadwood trees; distinct height/trunk/branch profiles; no spherical canopies), eight scattered berry bushes (four individual-leaf variants, harvestable once for three berries each), 32 ordinary shrubs (three individual-leaf variants), small spawn clearing, pond, paths, 13 mineable boulders (four angular rock variants, three size tiers), up to 12 loose rocks and 10 fallen logs (independent seeded placements), three dark tapered grass tuft variants, dark moss/soil, nonblocking ground litter, animated textured charcoal-gray exterior mist and marked exit boundary. Player scale 0.64, radius 0.19, speed 4.3, default orthographic half-height 10.5. Do not revert to earlier map sizes or tree densities from the historical notes.
 - Prioritize open buildable-looking space, natural variation, tile-relative proportions, resource readability and mobile browser performance.
@@ -397,6 +397,11 @@ Status: inventory source prepared and committed with this checkpoint; live brows
 - Validation: 400 new layout cases, 800 exact legacy layout comparisons, cap arithmetic using current tier assignment, coordinate and spacing checks (minimum observed 2.265 units). Live rendering/performance and deployment unverified.
 - Changed public/green-zones.js, public/world.js, AGENTS.md and DEVELOPMENT_PROGRESS.md.
 
+## v0.1.48 — Inventory destruction (2026-12-03)
+- Backpack Destroy one and Destroy stack actions appear for occupied slots, with explicit permanent-deletion confirmation. Single-slot transaction validates identity and quantity, preserves surviving stack metadata, clears empty slots and uses existing equipment reconciliation and save subscriptions. Stored items must be transferred to backpack before destruction.
+- Validation: targeted deletion transaction tests for incorrect ID, out-of-range quantity, partial stack, full stack and individual tool. Browser/mobile UI and deployment not verified. Materials expansion remains the next planned update.
+- Changed public/inventory.js, public/index.html, public/world.js, AGENTS.md and DEVELOPMENT_PROGRESS.md.
+
 ## Deploy
 Cloudflare Pages > import existing Git repository > makabayan-survival-game.
 Production branch main; framework None; build command exit 0; output directory public; root directory repository root; no environment variables.
@@ -410,4 +415,4 @@ Cloudflare Pages deploys the static files, and the browser loads Three.js from t
 5. Inspect terrain edges, lighting and vegetation appearance.
 
 ## Next checkpoint
-Verify v0.1.47 richer zones, boundary and atlas on desktop and Android, then expand material progression and improve terrain realism, occlusion and mobile performance. Preserve already implemented animation, gathering, construction, persistence and travel.
+Verify v0.1.48 inventory deletion, richer zones, boundary and atlas on desktop and Android, then expand material progression and improve terrain realism, occlusion and mobile performance. Preserve already implemented animation, gathering, construction, persistence and travel.

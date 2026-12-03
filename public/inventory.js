@@ -53,6 +53,7 @@ export function createInventory(capacity=16){
   commit(next,map);return true;
  }
  const api={capacity,snapshot,findTool,move,sort,
+  destroySlot(index,expected,count){if(!validIndex(index)||slots[index]?.id!==expected||!Number.isInteger(count)||count<1||count>slots[index].count)return false;const next=snapshot();next[index].count-=count;if(!next[index].count)next[index]=null;commit(next);return true;},
   transferInto(index,target,dest){if(!validIndex(index)||!slots[index]||!target||target===api||!Number.isInteger(dest)||dest<0||dest>=target.capacity)return false;const next=snapshot(),item=next[index],other=target.snapshot()[dest];if(!other){if(!target.setSlot(dest,item))return false;next[index]=null;}else if(stackable(item)&&other.id===item.id){const n=Math.min(item.count,20-other.count);if(n<1)return false;if(!target.setSlot(dest,{...other,count:other.count+n}))return false;item.count-=n;if(!item.count)next[index]=null;}else{return false;}commit(next);return true;},
   transferTo(index,target,limit=Infinity){if(!validIndex(index)||!slots[index]||!target||target===api||!(limit>0))return false;const next=snapshot(),item=next[index],count=Math.min(item.count,Math.floor(limit));if(count<1||!target.addItem({...item,count},20))return false;item.count-=count;if(!item.count)next[index]=null;commit(next);return true;},
   transferAll(target){let moved=0;if(target&&target!==api)for(let index=0;index<capacity;index++){const item=slots[index];if(!item)continue;let count=item.count;if(stackable(item)){const space=target.snapshot().reduce((n,s)=>n+(s===null?20:s.id===item.id?Math.max(0,20-s.count):0),0);count=Math.min(count,space);}if(count>0&&api.transferTo(index,target,count))moved+=count;}return {moved,remaining:slots.reduce((n,i)=>n+(i?.count||0),0)};},
@@ -109,6 +110,7 @@ function mountInventory(inventory){
     });
     const active=slots[heldIndex];renderHandArt(handDrop.querySelector('.bag-hand-art'),active);handDrop.querySelector('.bag-hand-label').textContent=active?.name||'Drop item here';handDrop.setAttribute('aria-label',active?'Held '+active.name+'; drop another item to switch':'Hand: drop an item to equip');
     const item=slots[selected];
+     document.getElementById('bag-destroy-one').hidden=!item;document.getElementById('bag-destroy-all').hidden=!item||item.count===1;
     const detailIcon=document.getElementById('bag-detail-icon');
     if(detailIcon){renderItemIcon(detailIcon,item?.id);detailIcon.hidden=!item;}
     const hold=document.getElementById('bag-hold');useItem.hidden=!['berries','cooked_meat','water_pouch','water_pouch_full'].includes(item?.id);useItem.disabled=useItem.hidden;useItem.textContent=item?.id==='water_pouch'?'Fill waterskin':item?.id==='water_pouch_full'?'Drink':'Eat';placeItem.hidden=!placeable(item?.id);placeItem.disabled=placeItem.hidden;hold.disabled=!item;hold.textContent=item&&heldIndex===selected?'Unequip':'Hold item';
@@ -128,7 +130,14 @@ function mountInventory(inventory){
   document.getElementById('bag-sort').addEventListener('click',()=>inventory.sort());
   handDrop.addEventListener('click',()=>{if(suppressClick){suppressClick=false;return;}if(slots[selected])holdSlot(heldIndex===selected?-1:selected);else if(heldIndex>=0)holdSlot(-1);});
   inventory.subscribe((next,remap)=>{if(remap&&selected>=0)selected=remap[selected]??-1;slots=next;render();});
-  useItem.addEventListener('click',()=>{const item=slots[selected];if(item&&!useItem.hidden)document.dispatchEvent(new CustomEvent('inventory-consume',{detail:{index:selected,id:item.id}}));});
+  function requestDestroy(all){
+    const index=selected,item=slots[index];if(!item)return;
+    const count=all?item.count:1;
+    if(!window.confirm('Permanently destroy '+count+' × '+item.name+'? This cannot be undone.'))return;
+    if(inventory.destroySlot(index,item.id,count)){document.getElementById('bag-consume-status').textContent='Destroyed '+count+' × '+item.name;document.dispatchEvent(new Event('held-item-change'));document.dispatchEvent(new Event('quick-slots-change'));}
+   }
+   document.getElementById('bag-destroy-one').addEventListener('click',()=>requestDestroy(false));document.getElementById('bag-destroy-all').addEventListener('click',()=>requestDestroy(true));
+   useItem.addEventListener('click',()=>{const item=slots[selected];if(item&&!useItem.hidden)document.dispatchEvent(new CustomEvent('inventory-consume',{detail:{index:selected,id:item.id}}));});
   placeItem.addEventListener('click',()=>{const id=slots[selected]?.id;if(!placeable(id))return;panel.close();document.dispatchEvent(new CustomEvent('inventory-place',{detail:id}));});
   document.getElementById('bag-hold').addEventListener('click',()=>{const item=slots[selected];if(item)holdSlot(heldIndex===selected?-1:selected);});
   document.addEventListener('held-item-change',render);
