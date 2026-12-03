@@ -20,7 +20,7 @@ import {craftQueue} from './craft-queue.js';
 import {ITEM_NAMES} from './item-icons.js';
 import {worldTime,lightingAt} from './day-night.js';
 import {createGameAudio} from './game-audio.js';
-import {createFarm,farmTarget,terrainSurface,tileAt,cropStage} from './farming.js';
+import {createFarm,farmTarget,terrainSurface,tileAt,cropStage,selectFarmTarget} from './farming.js';
 import {createBuilding,BUILD_RECIPES,edgeAt,edgeDistance,nearestBuildTarget,overviewZoom,isFurniture,furnitureRotation,furnitureFootprint} from './building.js';
 let saveStorage=null;try{saveStorage=window.localStorage;}catch{}
 const loadedSave=loadSave(saveStorage),restored=loadedSave.data;
@@ -476,22 +476,22 @@ if(restored){inventory.restore(restored.inventory);restoreEquipment(restored.equ
 const farm=createFarm(),building=createBuilding(),soilMeshes=new Map(),cropMeshes=new Map(),drySoil=new T.MeshStandardMaterial({vertexColors:true,roughness:1}),wetSoil=new T.MeshStandardMaterial({vertexColors:true,color:0x85817b,roughness:.82});
 const hideCoverMatrix=new T.Matrix4().makeScale(0,0,0);
 function clearGrass(t){for(const {mesh,group} of grassBatches){let changed=false;group.forEach((p,i)=>{if(Math.floor(p.x)===t.x&&Math.floor(p.z)===t.z){mesh.setMatrixAt(i,hideCoverMatrix);changed=true;}});if(changed)mesh.instanceMatrix.needsUpdate=true;}}
-function clearTile(t,forBuilding=false){
+function clearTile(t,forBuilding=false,allowDecor=false){
  if(caravanTiles.has(t.key))return false;
  if(t.x< -HALF+2||t.x+1>HALF-2||t.z< -HALF+2||t.z+1>HALF-2)return false;
  let min=Infinity,max=-Infinity;for(const dx of [0,.5,1])for(const dz of [0,.5,1]){const y=height(t.x+dx,t.z+dz);if(y<WATER+(forBuilding?.13:.2)||(!forBuilding&&lake(t.x+dx,t.z+dz)<1.22))return false;min=Math.min(min,y);max=Math.max(max,y);}
  if(!forBuilding&&max-min>.45)return false;
  const overlap=(p,r)=>Math.hypot(Math.max(0,Math.abs(p.x-t.x-.5)-.5),Math.max(0,Math.abs(p.z-t.z-.5)-.5))<r;
- return !colliders.some(c=>(!c.node||c.node.ripe)&&overlap(c,c.r+.12))&&!resources.some(n=>(n.ripe||n.type==='berry_bush')&&overlap(n,.32))&&(forBuilding||!shrubs.some(n=>overlap(n,.45)));
+ return !colliders.some(c=>(!c.node||c.node.ripe)&&overlap(c,c.r+.12))&&!resources.some(n=>(n.ripe||n.type==='berry_bush')&&overlap(n,.32))&&(forBuilding||allowDecor||!shrubs.some(n=>overlap(n,.45)));
 }
-const canTill=t=>clearTile(t)&&!building.benches.has(t.key)&&!building.chests.has(t.key)&&!building.floors.has(t.key)&&![0,1,2,3].some(s=>building.edges.has(edgeAt(t,s).key));
+const canTill=t=>clearTile(t,false,true)&&!building.benches.has(t.key)&&!building.chests.has(t.key)&&!building.floors.has(t.key)&&![0,1,2,3].some(s=>building.edges.has(edgeAt(t,s).key));
 const canBuild=t=>clearTile(t,true)&&!farm.get(t);
 function syncCrop(tile){const stage=cropStage(tile),old=cropMeshes.get(tile.key);if(old?.stage===stage||!old&&!stage)return;if(old){scene.remove(old.root);old.root.traverse(o=>{if(o.isInstancedMesh)o.dispose();});cropMeshes.delete(tile.key);}if(stage){const root=woodlandArt.cropPlant(stage,(x,z)=>terrainSurface(tile.x+.5+x,tile.z+.5+z,height)+.065);root.position.set(tile.x+.5,0,tile.z+.5);scene.add(root);cropMeshes.set(tile.key,{stage,root});}}
  function soilMesh(tile){
  syncCrop(tile);let mesh=soilMeshes.get(tile.key);if(mesh){mesh.material=tile.wet?wetSoil:drySoil;return;}
  const geo=new T.PlaneGeometry(.94,.94,12,12);geo.rotateX(-Math.PI/2);const a=geo.attributes.position,c=[],col=new T.Color();
  for(let i=0;i<a.count;i++){const x=tile.x+.5+a.getX(i),z=tile.z+.5+a.getZ(i),ridge=Math.pow(.5+.5*Math.cos((z-tile.z)*Math.PI*8),3);a.setXYZ(i,x,terrainSurface(x,z,height)+.022+.042*ridge,z);col.setHex(0x796044).multiplyScalar(.68+ridge*.27+hash(i,tile.x*31+tile.z)*.13);c.push(col.r,col.g,col.b);}
- geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.computeVertexNormals();mesh=new T.Mesh(geo,tile.wet?wetSoil:drySoil);mesh.receiveShadow=true;scene.add(mesh);soilMeshes.set(tile.key,mesh);clearGrass(tile);
+ geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.computeVertexNormals();mesh=new T.Mesh(geo,tile.wet?wetSoil:drySoil);mesh.receiveShadow=true;scene.add(mesh);soilMeshes.set(tile.key,mesh);clearBuildCover(tile);
 }
 const farmOutline=new T.LineLoop(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xd1b77d,depthWrite:false}));farmOutline.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(24),3));farmOutline.visible=false;farmOutline.frustumCulled=false;scene.add(farmOutline);
 function highlightFarm(t,color){farmOutline.visible=true;farmOutline.material.color.setHex(color);const a=farmOutline.geometry.attributes.position;[[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]].forEach(([dx,dz],i)=>{const x=t.x+dx,z=t.z+dz;a.setXYZ(i,x,terrainSurface(x,z,height)+.09,z);});a.needsUpdate=true;}
@@ -755,7 +755,23 @@ document.addEventListener('inventory-open',()=>{if(buildMode)toggleBuild(false);
 function nearSpring(){const p=player.position;return lake(p.x,p.z)<1.55&&lake(p.x,p.z)>.65&&height(p.x,p.z)>WATER+.13;}
 function refreshNeeds(){const state=needs.snapshot();for(const k of ['health','hunger','thirst']){const meter=document.getElementById('need-'+k);meter.value=state[k];document.getElementById('need-'+k+'-value').textContent=Math.ceil(state[k]);meter.parentElement.dataset.low=String(state[k]<=20);}syncRest();document.getElementById('recover-character').hidden=!needs.defeated();document.getElementById('need-warning').textContent=needs.defeated()?'Defeated — recover to continue':state.health<=20?'Health low':state.hunger<=0||state.thirst<=0?'Exhausted — recover at your supplies':state.hunger<=20||state.thirst<=20?'Supplies running low':'';}
 function refillBerries(){if(away)return false;const now=needs.snapshot().elapsed;let changed=false;for(const n of berryBushes){if(n.ripe){delete berryRegrow[n.id];continue;}if(berryRegrow[n.id]===undefined){berryRegrow[n.id]=now+BERRY_REGROW_SECONDS;changed=true;}if(now<berryRegrow[n.id])continue;n.ripe=true;n.quantity=3;n.hits=0;delete berryRegrow[n.id];for(const j of fruitIndices.get(n.id)||[])fruitMesh.setMatrixAt(j,originalFruitMatrices[j]);fruitMesh.instanceMatrix.needsUpdate=true;changed=true;}return changed;}
-function farmingAction(){if(away)return null;const item=inventory.snapshot()[getHeldSlot()],t=farmTarget(player.position,player.rotation.y),p=player.position,near=lake(p.x,p.z)<1.55&&lake(p.x,p.z)>.65;const action=farm.action(item,t,canTill,near);return action?{...action,target:t,near}:null;}
+function farmingTool(){return ['hoe','seeds','watering_can'].includes(inventory.snapshot()[getHeldSlot()]?.id);}
+function farmReachable(t){
+ const p=player.position,x=t.x+.5,z=t.z+.5;
+ // Check the approach to the plot, excluding its final center; walls and live obstacles remain blocking.
+ for(let i=1;i<=5;i++){const f=i/6;if(!openAt(p.x+(x-p.x)*f,p.z+(z-p.z)*f))return false;}
+ return true;
+}
+function farmingAction(){
+ if(away)return null;const item=inventory.snapshot()[getHeldSlot()],p=player.position,near=nearSpring();
+ const explicit=farmTarget(p,player.rotation.y);
+ const accept=t=>{const a=farm.action(item,t,canTill,near);return !!a&&a.kind!=='blocked'&&a.kind!=='refill';};
+ // Keep an existing intended plot when it has an actionable crop; otherwise select the nearest valid front tile.
+ const t=near&&item?.id==='watering_can'?explicit:selectFarmTarget(p,player.rotation.y,accept,farmReachable);
+ let action=farm.action(item,t,canTill,near);
+ if(action&&action.kind!=='refill'&&!(near&&item?.id==='watering_can')&&!farmReachable(t))action={kind:'blocked',label:'Move closer — path blocked'};
+ return action?{...action,target:t,near}:null;
+}
 
 const chestUI=mountChestUI(()=>{saveNow();});
 const benchUI=mountBenchUI(()=>{saveNow();});
@@ -769,9 +785,9 @@ function updateGather(){
  if(restState){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=restState.mode==='wake';gatherLabel.textContent=restState.mode==='wake'?'Waking…':'Stand / Wake';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  if(buildMode){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;refreshBuild();return;}
  if(needs.defeated()){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;return;}
- if(avatarController?.busy){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=true;gatherLabel.textContent='Finishing interaction…';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
+ if(avatarController?.busy&&!(avatarController.equipping&&farmingTool()&&!away)){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=true;gatherLabel.textContent='Finishing interaction…';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  const loot=nearbyLoot();if(loot){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=loot.storage.snapshot().some(Boolean)?'Open supply chest':'Inspect empty chest';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
- const action=farmingAction();if(action){gatherButton.hidden=false;gatherButton.disabled=action.kind==='blocked';gatherLabel.textContent=action.label;gatherButton.setAttribute('aria-label',action.label);if(action.kind==='refill')farmOutline.visible=false;else highlightFarm(action.target,action.kind==='blocked'?0xc07863:0xa9c38b);return;}
+ const action=farmingAction();if(action){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=action.label;gatherButton.setAttribute('aria-label',action.label);if(action.kind==='refill')farmOutline.visible=false;else highlightFarm(action.target,action.kind==='blocked'?0xc07863:0xa9c38b);return;}
  farmOutline.visible=false;
  if(nearSpring()){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=inventory.snapshot()[getHeldSlot()]?.id==='water_pouch'?'Fill waterskin':'Drink at woodland spring';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  if(nearEmptyCart()){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent='Inspect ruined caravan';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
@@ -786,11 +802,12 @@ function updateGather(){
 }
 function pickup(){
  if(restState){stopRest();return;}
- if(modalOpen()||buildMode||needs.defeated()||avatarController?.busy)return;
+ if(modalOpen()||buildMode||needs.defeated())return;
+ if(avatarController?.busy){if(avatarController.equipping&&farmingTool()&&!away)avatarController.cancel();else{if(!auto)message('Finish current interaction first');return;}}
  previewPose=null;
- const now=performance.now();if(now-lastHarvest<650)return;
+ const now=performance.now();if(now-lastHarvest<650){if(!auto&&farmingTool())message('Ready shortly');return;}
  if(!auto){const loot=nearbyLoot();if(loot){keys.clear();setAuto(false);chestUI.open(loot);avatarAction('open_container');gameAudio.play('chest');lastHarvest=now;return;}}
- if(!auto){const action=farmingAction();if(action){const result=farm.apply(action.target,getHeldSlot(),inventory,canTill,action.near);lastHarvest=now;if(result?.tile)soilMesh(result.tile);if(result&&result.kind!=='full')saveNow();const labels={till:'Soil tilled',plant:'Seed planted — '+(result?.tile?.wet?'growing':'needs water'),water:'Soil watered',refill:'Watering can filled',harvest:'+2 Duskroot Carrot • +1 Seed',full:'Not enough backpack space'};message(result?(labels[result.kind]||action.label)+(result.broken?' • Hoe broke':''):action.label);if(result?.kind==='plant'||result?.kind==='harvest'){if(!avatarAction('gather_berries',null,{onCue:()=>gameAudio.play('gather')}))gameAudio.play('gather');}else if(result?.kind==='water'||result?.kind==='refill')gameAudio.play('water');else if(result?.kind==='till')gameAudio.play('till');updateGather();return;}}
+ if(!auto){const action=farmingAction();if(action){if(action.kind==='blocked'){message(action.label);updateGather();return;}const result=farm.apply(action.target,getHeldSlot(),inventory,canTill,action.near);lastHarvest=now;if(result?.tile)soilMesh(result.tile);if(result&&result.kind!=='full')saveNow();const labels={till:'Soil tilled',plant:'Seed planted — '+(result?.tile?.wet?'growing':'needs water'),water:'Soil watered',refill:'Watering can filled',harvest:'+2 Duskroot Carrot • +1 Seed',full:'Not enough backpack space'};message(result?(labels[result.kind]||action.label)+(result.broken?' • Hoe broke':''):action.label);if(result?.kind==='plant'||result?.kind==='harvest'){if(!avatarAction('gather_berries',null,{onCue:()=>gameAudio.play('gather')}))gameAudio.play('gather');}else if(result?.kind==='water'||result?.kind==='refill')gameAudio.play('water');else if(result?.kind==='till')gameAudio.play('till');updateGather();return;}}
  if(!auto&&nearSpring()){const idx=getHeldSlot(),item=inventory.snapshot()[idx],result=item?.id==='water_pouch'?needs.fill(inventory,idx,true):needs.drink(true);if(result==='Used')avatarAction('drink');message(result==='Used'?'Refreshed at the spring':result==='Filled'?'Waterskin filled':result);lastHarvest=now;refreshNeeds();saveNow();return;}
  if(!auto&&nearEmptyCart()){message('Ruined Caravan Cart — repair unlocks later');lastHarvest=now;return;}
  if(!auto&&nearPump()){message('Forsaken Well Pump — broken, repair not available');lastHarvest=now;return;}
@@ -937,7 +954,7 @@ document.getElementById('travel-enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.53';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.54';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}

@@ -29,7 +29,7 @@ export function createAvatarController(model,clips,props){
  }
  function cancel(){finishContact();remaining=0;override=null;shot=null;}
  function tickFades(dt){for(const [action,time] of fading){if(action===active){fading.delete(action);continue;}if(time<=dt){action.stop();fading.delete(action);}else fading.set(action,time-dt);}}
- return {trigger,cancel,get busy(){return remaining>0;},get name(){return name;},
+ return {trigger,cancel,get busy(){return remaining>0;},get equipping(){return remaining>0&&['equip','unequip','switch_item'].includes(shot?.clip);},get name(){return name;},
  update(dt,speed,held,exhausted,crafting=false,motion={}){
   if(!Number.isFinite(dt)||dt<=0)return;
   if(motion.rest&& !motion.defeated){const clip=motion.rest==='sleep'?'sleep':motion.rest==='wake'?'wake_up':'sit';if(name!==clip){cancel();if(!play(clip,clip!=='sleep'))play('idle');}show(null);lastHeld=held||null;mixer.update(dt);tickFades(dt);return;}
