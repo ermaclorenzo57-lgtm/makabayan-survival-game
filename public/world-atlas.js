@@ -85,28 +85,28 @@ export function mountWorldAtlas(stage){
  stage.replaceChildren();
  const markerLayer=document.createElement('div');markerLayer.className='atlas-markers';
  const buttons={};for(const [id,p] of Object.entries(ATLAS_ZONES)){const b=document.createElement('button');b.type='button';b.dataset.zone=id;b.setAttribute('aria-pressed','false');b.style.setProperty('--zone-color',colors[p.tier]);const pin=document.createElement('i');pin.className='atlas-pin';pin.setAttribute('aria-hidden','true');const name=document.createElement('b');name.textContent=p.name;const sub=document.createElement('small');b.append(pin,name,sub);markerLayer.append(b);buttons[id]=b;}
- const tools=document.createElement('div');tools.className='atlas-tools';tools.innerHTML='<button type="button" data-atlas="out" aria-label="Zoom out">−</button><button type="button" data-atlas="in" aria-label="Zoom in">+</button><button type="button" data-atlas="center">Locate</button>';
+ const tools=document.createElement('div');tools.className='atlas-tools';tools.innerHTML='<button type="button" data-atlas="out" aria-label="Zoom out">−</button><button type="button" data-atlas="in" aria-label="Zoom in">+</button><button type="button" data-atlas="overview" aria-label="Show all locations">All</button><button type="button" data-atlas="center">Locate</button>';
  const compass=document.createElement('span');compass.className='atlas-compass';compass.textContent='↑ N  •  REGIONAL ATLAS';
  const notice=document.createElement('span');notice.className='atlas-notice';notice.textContent='Drag to explore • Scroll or pinch to zoom';
  stage.append(markerLayer,tools,compass,notice);
- let renderer=null,scene=null,active=false,current='home',failed=false,zoom=1,cx=0,cz=0,aspect=1,half=42,width=1,height=1;
+ let renderer=null,scene=null,active=false,current='home',failed=false,zoom=1,cx=0,cz=0,aspect=1,half=42,width=1,height=1,renderWidth=0,renderHeight=0;
  const camera=new T.OrthographicCamera(-42,42,42,-42,.1,250);
  const points=new Map();let drag=false,last=null,suppressUntil=0;
  function setCamera(){camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;camera.position.set(cx,75,cz+59);camera.lookAt(cx,0,cz);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);}
  function draw(){if(!active)return;width=Math.max(1,stage.clientWidth);height=Math.max(1,stage.clientHeight);aspect=width/height;half=(aspect<1.25?Math.max(31,42/aspect):42)/zoom;setCamera();
-  if(renderer&&!failed){renderer.setSize(width,height,false);renderer.render(scene,camera);}
+  if(renderer&&!failed){try{if(renderWidth!==width||renderHeight!==height){renderer.setSize(width,height,false);renderWidth=width;renderHeight=height;}renderer.render(scene,camera);}catch(e){failed=true;renderer.domElement.hidden=true;notice.textContent='3D unavailable • Location map remains usable';console.warn('Atlas render failed',e);}}
   for(const [id,p] of Object.entries(ATLAS_ZONES)){const v=new T.Vector3(p.x,elevation(p.x,p.z)+(p.kind==='mountains'?4.5:p.kind==='demon'?4.7:3.8),p.z).project(camera),x=(v.x+1)*width/2,y=(1-v.y)*height/2;const b=buttons[id];b.style.left=x+'px';b.style.top=y+'px';b.style.visibility=x<-35||x>width+35||y<-45||y>height+15?'hidden':'visible';}
  }
  function focus(id){const p=ATLAS_ZONES[id]||ATLAS_ZONES.home;cx=p.x;cz=p.z;draw();}
  function zoomBy(f){zoom=clamp(zoom*f,.65,2.7);draw();}
- function open(id){current=id;active=true;zoom=stage.clientWidth<600?1.05:.92;cx=0;cz=0;
+ function open(id){current=id;active=true;zoom=stage.clientWidth<600?1.5:.92;cx=0;cz=0;
   if(!renderer&&!failed){try{scene=buildScene();renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;renderer.domElement.hidden=true;notice.textContent='3D unavailable • Location map remains usable';});stage.prepend(renderer.domElement);}catch(e){failed=true;console.warn('World atlas 3D unavailable',e);notice.textContent='3D unavailable • Location map remains usable';}}
   draw();if(stage.clientWidth<600)focus(current);
  }
  function close(){active=false;points.clear();last=null;drag=false;stage.classList.remove('dragging');}
  stage.addEventListener('wheel',e=>{if(!active)return;e.preventDefault();zoomBy(Math.exp(-clamp(e.deltaY,-180,180)*.002));},{passive:false});
  function state(){const a=[...points.values()];return a.length===1?{x:a[0].x,y:a[0].y,d:0}:{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};}
- stage.addEventListener('pointerdown',e=>{if(!active||e.target.closest('.atlas-tools')||e.button>0)return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});last=state();if(points.size>1){drag=true;stage.classList.add('dragging');}});
+ stage.addEventListener('pointerdown',e=>{if(!active||e.target.closest('.atlas-tools')||e.button>0||points.size>=2)return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});last=state();if(points.size>1){drag=true;stage.classList.add('dragging');}});
  stage.addEventListener('pointermove',e=>{if(!points.has(e.pointerId))return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});const s=state();if(!last){last=s;return;}const dx=s.x-last.x,dy=s.y-last.y;
   if(!drag&&Math.hypot(dx,dy)<6)return;
   drag=true;stage.classList.add('dragging');try{stage.setPointerCapture(e.pointerId);}catch{}
@@ -114,10 +114,10 @@ export function mountWorldAtlas(stage){
   const scale=2*half/height;cx=clamp(cx-dx*scale,-53,53);cz=clamp(cz-dy*scale*1.28,-43,43);last=s;draw();
  });
  function finish(e){if(!points.has(e.pointerId))return;points.delete(e.pointerId);if(drag)suppressUntil=performance.now()+350;last=points.size?state():null;if(!points.size){drag=false;stage.classList.remove('dragging');}}
- stage.addEventListener('pointerup',finish);stage.addEventListener('pointercancel',finish);stage.addEventListener('lostpointercapture',finish);
+ stage.addEventListener('pointerup',finish);stage.addEventListener('pointercancel',finish);stage.addEventListener('lostpointercapture',e=>{if(e.target===stage)finish(e);});
  stage.addEventListener('pointerleave',e=>{if(!stage.hasPointerCapture(e.pointerId))finish(e);});
  stage.addEventListener('click',e=>{if(performance.now()<suppressUntil&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();}},true);
- tools.addEventListener('click',e=>{const action=e.target.closest('[data-atlas]')?.dataset.atlas;if(action==='in')zoomBy(1.25);if(action==='out')zoomBy(.8);if(action==='center')focus(current);});
+ tools.addEventListener('click',e=>{const action=e.target.closest('[data-atlas]')?.dataset.atlas;if(action==='in')zoomBy(1.25);if(action==='out')zoomBy(.8);if(action==='center')focus(current);if(action==='overview'){zoom=.92;cx=0;cz=0;draw();}});
  if(typeof ResizeObserver!=='undefined')new ResizeObserver(draw).observe(stage);else window.addEventListener('resize',draw);
  return {open,close,draw};
 }
