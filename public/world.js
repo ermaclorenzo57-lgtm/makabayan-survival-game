@@ -22,7 +22,7 @@ import {ITEM_NAMES,ITEM_ICONS} from './item-icons.js';
 import {worldTime,lightingAt} from './day-night.js';
 import {createGameAudio} from './game-audio.js';
 import {createFarm,farmTarget,terrainSurface,tileAt,cropStage,selectFarmTarget} from './farming.js';
-import {WALL_NAMES,WALL_UPGRADES,MAX_WALL_LEVEL,createBuilding,BUILD_RECIPES,edgeAt,edgeDistance,nearestBuildTarget,overviewZoom,isFurniture,furnitureRotation,furnitureFootprint} from './building.js';
+import {FLOOR_NAMES,FLOOR_UPGRADES,MAX_FLOOR_LEVEL,WALL_NAMES,WALL_UPGRADES,MAX_WALL_LEVEL,createBuilding,BUILD_RECIPES,edgeAt,edgeDistance,nearestBuildTarget,overviewZoom,isFurniture,furnitureRotation,furnitureFootprint} from './building.js';
 let saveStorage=null;try{saveStorage=window.localStorage;}catch{}
 const loadedSave=loadSave(saveStorage),restored=loadedSave.data;
 let frostbiteDiscovered=restored?.frostbiteDiscovered===true;
@@ -514,7 +514,7 @@ function removeBuildMesh(key){const g=buildMeshes.get(key);if(!g)return;scene.re
 function redrawFloorEdges(t){for(let s=0;s<4;s++){const edge=building.edges.get(edgeAt(t,s).key);if(edge)drawBuildPiece(edge);}}
 
 function furnitureY(t){return building.floors.has(tileAt(t.x,t.z).key)?floorY(t):height(t.x+.5,t.z+.5);}
-function floorY(t){let y=-Infinity;for(const dx of [0,.5,1])for(const dz of [0,.5,1])y=Math.max(y,height(t.x+dx,t.z+dz));return y+.09;}
+function floorY(t){let y=-Infinity;for(const dx of [0,.5,1])for(const dz of [0,.5,1])y=Math.max(y,height(t.x+dx,t.z+dz));return y+.05;}
 function playerGround(x,z){const t=tileAt(Math.floor(x),Math.floor(z));return building.floors.has(t.key)?floorY(t):height(x,z);}
 // Cached, shared textured GLB templates; each instance retains its own storage state.
 const chestModelCache=new Map();
@@ -541,6 +541,14 @@ function attachWallModel(p,g){
  if(!wallTemplates.has(level))wallTemplates.set(level,(async()=>{const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js');const asset=(await new GLTFLoader().loadAsync('./assets/'+WALL_ASSETS[level])).scene;const oriented=new T.Group();oriented.add(asset);oriented.rotation.x=Math.PI/2;oriented.updateMatrixWorld(true);const b=new T.Box3().setFromObject(oriented),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.x+size.y+size.z)||Math.min(size.x,size.y,size.z)<=0)throw Error('Invalid wall bounds');const root=new T.Group(),fit=new T.Group();fit.scale.set(1/size.x,1.62/size.y,Math.min(1,.16/size.z));fit.position.set(-center.x*fit.scale.x,-b.min.y*fit.scale.y,-center.z*fit.scale.z);fit.add(oriented);root.add(fit);root.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();o.castShadow=true;o.receiveShadow=true;}});return root;})().catch(e=>{console.warn('Wall GLB fallback',level,e);wallTemplates.delete(level);return null;}));
  wallTemplates.get(level).then(root=>{if(!root||buildMeshes.get(p.key)!==g)return;for(const child of [...g.children]){g.remove(child);child.traverse(o=>{if(o.isInstancedMesh)o.dispose();});}g.add(root.clone(true));});
 }
+// Original modular floors: centered X/Z, Y-up, top Y=0, thickness .05.
+const FLOOR_ASSETS=Object.freeze({1:'floor_lvl1_roughwood.glb',2:'floor_lvl2_timberguard.glb',3:'floor_lvl3_stoneguard.glb',4:'floor_lvl4_ironguard.glb',5:'floor_lvl5_arcane_basaltguard.glb'});
+const floorTemplates=new Map();
+function loadFloorModel(level){
+ if(!floorTemplates.has(level))floorTemplates.set(level,(async()=>{const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js');const model=(await new GLTFLoader().loadAsync('./assets/'+FLOOR_ASSETS[level])).scene;model.updateMatrixWorld(true);const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3());if(![size.x,size.y,size.z,box.max.y].every(Number.isFinite)||Math.abs(size.x-1)>.001||Math.abs(size.z-1)>.001||Math.abs(size.y-.05)>.001||Math.abs(box.max.y)>.001)throw Error('Invalid modular floor bounds');model.traverse(o=>{if(o.isMesh){o.receiveShadow=true;o.castShadow=false;}});return model;})().catch(e=>{console.warn('Floor asset fallback',level,e);floorTemplates.delete(level);return null;}));
+ return floorTemplates.get(level);
+}
+function attachFloorModel(p,g){const level=p.level;loadFloorModel(level).then(model=>{if(!model||buildMeshes.get(p.key)!==g||p.level!==level)return;for(const child of [...g.children]){g.remove(child);child.traverse(o=>{if(o.isInstancedMesh)o.dispose();});}g.add(model.clone(true));g.updateMatrixWorld(true);});}
 function drawBuildPiece(p){
  removeBuildMesh(p.key);
  const g=new T.Group(),parts=buildTimber.map(()=>[]);g.userData.buildKey=p.key;if(isFurniture(p.type))g.rotation.y=furnitureRotation(p.rotation)*Math.PI/2;scene.add(g);buildMeshes.set(p.key,g);
@@ -567,8 +575,9 @@ function drawBuildPiece(p){
   board(0,.31,.265,.105,.105,.024,5);board(0,.32,.281,.035,.044,.018,4);finish();attachChestModel(p,g);return;
  }
  if(p.type==='floor'){
-  g.position.set(p.x+.5,floorY(p),p.z+.5);for(let i=0;i<5;i++){board(0,-.045,-.4+i*.2,.99,.09,.192,(i+Math.abs(p.x+p.z))%4);for(const x of [-.43,.43])board(x,.003,-.4+i*.2,.023,.014,.025,5);}
-  for(const z of [-.39,.39])board(0,-.13,z,1,.10,.12,2);for(const x of [-.38,.38])for(const z of [-.38,.38]){const bottom=terrainSurface(p.x+.5+x,p.z+.5+z,height)-.025,depth=floorY(p)-bottom;board(x,-depth/2,z,.13,depth,.13,2);}clearBuildCover(p);finish();return;
+  g.position.set(p.x+.5,floorY(p),p.z+.5);
+  for(let i=0;i<5;i++)board(0,-.025,-.4+i*.2,1,.05,.2,p.level<=2?(i+Math.abs(p.x+p.z))%4:p.level===3?4:5);
+  clearBuildCover(p);finish();attachFloorModel(p,g);return;
  }
  const adj=p.axis==='x'?[tileAt(p.x,p.z),tileAt(p.x,p.z-1)]:[tileAt(p.x,p.z),tileAt(p.x-1,p.z)];
  const ys=adj.filter(t=>building.floors.has(t.key)).map(floorY),x=p.x+(p.axis==='x'?.5:0),z=p.z+(p.axis==='z'?.5:0);
@@ -597,7 +606,7 @@ function homeRefreshSafe(n){if(!homeRefresh)return false;const saved=restored;co
 if(away){const byId=new Map(expedition.resources.map(r=>[r.id,r]));for(const node of resources){const r=byId.get(node.id);if(!r)continue;node.hits=r.hits;node.ripe=r.ripe;node.quantity=r.quantity;if(!node.ripe)hideHarvested(node);}}
 else if(restored){
  const byId=new Map(restored.resources.map(r=>[r.id,r]));for(const node of resources){const r=byId.get(node.id);if(!r||homeRefreshSafe(node))continue;node.hits=r.hits;node.ripe=r.ripe;node.quantity=r.quantity;if(!node.ripe)hideHarvested(node);}
- for(const t of restored.floors){const tile=tileAt(t.x,t.z);drawBuildPiece(building.seed('floor',tile));}
+ for(const t of restored.floors){const tile=tileAt(t.x,t.z),piece=building.seed('floor',tile);piece.level=t.level;drawBuildPiece(piece);}
  for(const e of restored.edges){const p={...e,key:e.axis+':'+e.x+','+e.z};building.edges.set(p.key,p);drawBuildPiece(p);}
  for(const c of restored.chests||[]){const p=building.seed(c.level===2?'chest2':'chest',tileAt(c.x,c.z),c.rotation??0);p.storage.restore(c.contents);drawBuildPiece(p);}
  for(const c of restored.benches||[]){const p=building.seed(c.type,tileAt(c.x,c.z),c.rotation??0);p.processor.restore(c.state);p.processor.tick();drawBuildPiece(p);}
@@ -701,8 +710,8 @@ function showBuildCosts(el,cost={}){const rows=Object.entries(cost).map(([id,n])
 function setBuildModeType(type){buildType=type;document.querySelectorAll('[data-build]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.build===type)));}
 function selectStructure(key){cancelFurnitureMove();setBuildModeType('upgrade_wall');upgradeKey=key;buildTarget=null;demolishKey=null;demolishArmed=false;refreshBuild();}
 function rebuildTarget(piece){if(!piece?.ruined||piece.type!=='wall')return null;const candidates=piece.axis==='x'?[[piece.x,piece.z,0],[piece.x,piece.z-1,2]]:[[piece.x,piece.z,3],[piece.x-1,piece.z,1]];for(const [x,z,side] of candidates){const tile=tileAt(x,z);if(building.floors.has(tile.key))return {tile,side};}return null;}
-function inspectStructure(){const piece=building.pieceAt(upgradeKey);if(!piece)return {piece:null,cost:{},error:'Tap a structure',action:null};if(piece.type!=='wall')return {piece,cost:{},error:'No upgrade available yet',action:null};if(piece.ruined){const target=rebuildTarget(piece);return {piece,cost:BUILD_RECIPES.wall,error:target?building.validate('wall',target.tile,target.side,canBuild,player.position):'Build a floor first',action:'Rebuild',target};}if(piece.level>=MAX_WALL_LEVEL)return {piece,cost:{},error:'Maximum wall level',action:null};return {piece,cost:WALL_UPGRADES[piece.level]||{},error:building.upgradeError(upgradeKey,player.position,devSettings.freeBuild),action:'Upgrade',nextLevel:piece.level+1};}
-function buildPieceName(p){return p.type==='wall'?(p.ruined?'Ruined Roughwood':(WALL_NAMES[p.level]||'Wall')+' · Lv. '+p.level):p.type==='chest'?'Chest · '+(p.level===2?'II':'I'):(ITEM_NAMES[p.type]||p.type[0].toUpperCase()+p.type.slice(1))+' · Lv. '+p.level;}
+function inspectStructure(){const piece=building.pieceAt(upgradeKey);if(!piece)return {piece:null,cost:{},error:'Tap a structure',action:null};if(piece.type==='floor'){if(piece.level>=MAX_FLOOR_LEVEL)return {piece,cost:{},error:'Maximum floor level',action:null};return {piece,cost:FLOOR_UPGRADES[piece.level]||{},error:building.floorUpgradeError(upgradeKey,devSettings.freeBuild),action:'Upgrade',nextLevel:piece.level+1};}if(piece.type!=='wall')return {piece,cost:{},error:'No upgrade available yet',action:null};if(piece.ruined){const target=rebuildTarget(piece);return {piece,cost:BUILD_RECIPES.wall,error:target?building.validate('wall',target.tile,target.side,canBuild,player.position):'Build a floor first',action:'Rebuild',target};}if(piece.level>=MAX_WALL_LEVEL)return {piece,cost:{},error:'Maximum wall level',action:null};return {piece,cost:WALL_UPGRADES[piece.level]||{},error:building.upgradeError(upgradeKey,player.position,devSettings.freeBuild),action:'Upgrade',nextLevel:piece.level+1};}
+function buildPieceName(p){return p.type==='floor'?(FLOOR_NAMES[p.level]||'Floor')+' · Lv. '+p.level:p.type==='wall'?(p.ruined?'Ruined Roughwood':(WALL_NAMES[p.level]||'Wall')+' · Lv. '+p.level):p.type==='chest'?'Chest · '+(p.level===2?'II':'I'):(ITEM_NAMES[p.type]||p.type[0].toUpperCase()+p.type.slice(1))+' · Lv. '+p.level;}
 function positionBuildContext(){if(!buildMode||buildType!=='upgrade_wall'||!upgradeKey||buildContext.hidden)return;const mesh=buildMeshes.get(upgradeKey);if(!mesh){buildContext.hidden=true;return;}mesh.updateMatrixWorld(true);demolishBounds.setFromObject(mesh);if(demolishBounds.isEmpty()){buildContext.style.visibility='hidden';return;}demolishBounds.getCenter(buildProject);buildProject.y=demolishBounds.max.y+.12;buildProject.project(camera);const r=renderer.domElement.getBoundingClientRect(),x=r.left+(buildProject.x+1)*r.width/2,y=r.top+(1-buildProject.y)*r.height/2,panelTop=buildPanel.getBoundingClientRect().top;const visible=buildProject.z>=-1&&buildProject.z<=1&&x>=r.left&&x<=r.right&&y>=r.top&&y<=panelTop;buildContext.style.visibility=visible?'visible':'hidden';if(!visible)return;const half=buildContext.offsetWidth/2;buildContext.style.left=clamp(x,half+6,innerWidth-half-6)+'px';buildContext.style.top=clamp(y,buildContext.offsetHeight+8,Math.max(buildContext.offsetHeight+8,panelTop-7))+'px';}
 document.getElementById('build-prev').addEventListener('click',()=>buildStrip.scrollBy({left:-200,behavior:'smooth'}));
 document.getElementById('build-next').addEventListener('click',()=>buildStrip.scrollBy({left:200,behavior:'smooth'}));
@@ -726,7 +735,7 @@ function refreshBuild(){if(!buildMode)return;const destroying=buildType==='destr
   const state=inspectStructure(),{piece,cost,error,action}=state,mesh=buildMeshes.get(upgradeKey),enough=canPayBuild(cost);
   placeButton.hidden=true;rotate.hidden=true;placeButton.disabled=!action||!!error||!enough;
   buildStatus.textContent=piece?'Selected • tap ground to build':'Tap a structure to inspect';
-  if(mesh&&piece){mesh.updateMatrixWorld(true);demolishBounds.setFromObject(mesh);demolishOutline.material.color.setHex(error&&action?0xd47766:0x83dc65);demolishOutline.visible=!demolishBounds.isEmpty();buildContext.hidden=false;contextName.textContent=buildPieceName(piece);showBuildCosts(contextCost,cost);contextNote.textContent=error||(!enough?'Need materials':devSettings.freeBuild?'FREE BUILD':action==='Rebuild'?'Restore wall first':action==='Upgrade'?WALL_NAMES[state.nextLevel]+' · Lv. '+state.nextLevel:'');contextAction.hidden=!action;contextAction.textContent=action||'';contextAction.disabled=placeButton.disabled;positionBuildContext();}
+  if(mesh&&piece){mesh.updateMatrixWorld(true);demolishBounds.setFromObject(mesh);demolishOutline.material.color.setHex(error&&action?0xd47766:0x83dc65);demolishOutline.visible=!demolishBounds.isEmpty();buildContext.hidden=false;contextName.textContent=buildPieceName(piece);showBuildCosts(contextCost,cost);contextNote.textContent=error||(!enough?'Need materials':devSettings.freeBuild?'FREE BUILD':action==='Rebuild'?'Restore wall first':action==='Upgrade'?(piece.type==='floor'?FLOOR_NAMES:WALL_NAMES)[state.nextLevel]+' · Lv. '+state.nextLevel:'');contextAction.hidden=!action;contextAction.textContent=action||'';contextAction.disabled=placeButton.disabled;positionBuildContext();}
   return;
  }
  placeButton.hidden=false;rotate.hidden=false;
@@ -755,8 +764,8 @@ document.querySelectorAll('[data-build]').forEach(b=>b.addEventListener('click',
 function placeBuild(){if(!buildMode||placeButton.disabled)return;
  if(buildType==='upgrade_wall'){
   const state=inspectStructure();if(!state.action||state.error||!canPayBuild(state.cost)){refreshBuild();return;}
-  const result=state.action==='Rebuild'?building.place('wall',state.target.tile,state.target.side,canBuild,player.position,inventory,devSettings.freeBuild):building.upgradeWall(upgradeKey,player.position,inventory,devSettings.freeBuild);
-  if(result.piece){drawBuildPiece(result.piece);gameAudio.play('build');message(state.action==='Rebuild'?'Roughwood Wall rebuilt':'Upgraded to '+WALL_NAMES[result.piece.level]);saveNow();}else message(result.error);refreshBuild();return;
+  const result=state.action==='Rebuild'?building.place('wall',state.target.tile,state.target.side,canBuild,player.position,inventory,devSettings.freeBuild):state.piece.type==='floor'?building.upgradeFloor(upgradeKey,inventory,devSettings.freeBuild):building.upgradeWall(upgradeKey,player.position,inventory,devSettings.freeBuild);
+  if(result.piece){drawBuildPiece(result.piece);gameAudio.play('build');message(state.action==='Rebuild'?'Roughwood Wall rebuilt':'Upgraded to '+(result.piece.type==='floor'?FLOOR_NAMES:WALL_NAMES)[result.piece.level]);saveNow();}else message(result.error);refreshBuild();return;
  }
  if(buildType==='move'){
   if(!moveKey||!buildTarget)return;
@@ -1041,7 +1050,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.61';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.62';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
