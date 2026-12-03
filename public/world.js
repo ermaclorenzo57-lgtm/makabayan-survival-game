@@ -386,7 +386,7 @@ player.scale.setScalar(PLAYER_SCALE);
 player.position.set(SPAWN_X,height(SPAWN_X,SPAWN_Z),SPAWN_Z);
 // Field Scout animated avatar; retain the old static GLB and placeholder as fallbacks.
 let activeAvatar=null,avatarController=null;
-function avatarAction(clip,item=null){return avatarController?.trigger(clip,item)??false;}
+function avatarAction(clip,item=null,options={}){return avatarController?.trigger(clip,item,options)??false;}
 async function loadPlayerAvatar(url){
  const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js');
  const gltf=await new GLTFLoader().loadAsync(url);
@@ -718,6 +718,7 @@ autoButton.addEventListener('click',()=>{if(buildMode)return;keys.clear();setAut
 document.addEventListener('inventory-open',()=>setAuto(false));document.addEventListener('crafting-open',()=>setAuto(false));
 function updateGather(){
  if(buildMode){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;refreshBuild();return;}
+ if(avatarController?.busy){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=true;gatherLabel.textContent='Finishing interaction…';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  const action=farmingAction();if(action){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=action.label;gatherButton.setAttribute('aria-label',action.label);if(action.kind==='refill')farmOutline.visible=false;else highlightFarm(action.target,action.kind==='blocked'?0xc07863:0xa9c38b);return;}
  farmOutline.visible=false;
  if(nearSpring()){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=inventory.snapshot()[getHeldSlot()]?.id==='water_pouch'?'Fill waterskin':'Drink at woodland spring';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
@@ -726,7 +727,6 @@ function updateGather(){
  const bench=building.nearBench(player.position);if(bench){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent='Open '+ITEM_NAMES[bench.type];gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  const chest=building.nearChest(player.position);if(chest){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent='Open chest Lv. '+chest.level;gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  const door=building.nearDoor(player.position);if(door){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=door.open?'Close door':'Open door';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
- if(avatarController?.busy){gatherButton.hidden=false;gatherButton.disabled=true;gatherLabel.textContent='Finishing interaction…';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  const near=nearestResource(resources,player.position),rule=near&&resourceRule(near);
  gatherButton.hidden=!near;gatherButton.disabled=!near;
  if(rule){gatherLabel.textContent=rule.label+(near.sizeTier?' '+near.sizeTier+' '+(near.type==='tree'?'tree':'boulder'):'')+(rule.hits>1?' '+(near.hits||0)+'/'+rule.hits:'');gatherButton.setAttribute('aria-label',rule.label+' nearby resource');}
@@ -745,8 +745,17 @@ function pickup(){
  if(result.status==='out_of_range')return;
  lastHarvest=now;
  if(result.tool){if(result.tool.broken){holdSlot(-1);setAuto(false);}else holdSlot(result.tool.index);}
- if(result.status==='picked'){hideHarvested(result.node);if(result.node.type==='berry_bush')berryRegrow[result.node.id]=needs.snapshot().elapsed+BERRY_REGROW_SECONDS;path=[];}
- if(result.status==='picked'||result.status==='working'){const animations={tree:['chop_tree','axe'],boulder:['mine_boulder','pickaxe'],loose_rock:['pickup_rock',null],loose_log:['pickup_log','wood'],berry_bush:['gather_berries','berries']};const entry=animations[result.node.type];if(entry){const dx=result.node.x-player.position.x,dz=result.node.z-player.position.z;if(Math.hypot(dx,dz)>.05)player.rotation.y=Math.atan2(dx,dz);avatarAction(...entry);}saveNow();}
+ if(result.status==='picked'||result.status==='working'){
+  const picked=result.status==='picked',node=result.node;
+  if(picked){if(node.type==='berry_bush')berryRegrow[node.id]=needs.snapshot().elapsed+BERRY_REGROW_SECONDS;path=[];}
+  // Inventory/resource state has already committed; only visual removal is delayed.
+  // Cancel or completion always resolves the callback. Missing asset/clip uses immediate removal.
+  const onContact=picked?()=>hideHarvested(node):null;
+  const animations={tree:['chop_tree','axe'],boulder:['mine_boulder','pickaxe'],loose_rock:['pickup_rock',null],loose_log:['pickup_log','wood'],berry_bush:['gather_berries','berries']};
+  const entry=animations[node.type];let played=false;
+  if(entry){const dx=node.x-player.position.x,dz=node.z-player.position.z;if(Math.hypot(dx,dz)>.05)player.rotation.y=Math.atan2(dx,dz);played=avatarAction(entry[0],entry[1],{onContact});}
+  if(!played&&onContact)onContact();saveNow();
+ }
  if(result.status==='full'||result.status==='missing_tool'||result.status==='wrong_equipment')setAuto(false);
  message((result.status==='full'?'Not enough inventory space':result.status==='missing_tool'?'Need '+(ITEM_NAMES[result.rule.tool]||result.rule.tool):result.status==='wrong_equipment'?'Equip suitable game equipment or use fist':result.status==='working'?result.rule.label+' '+result.hits+'/'+result.rule.hits:'+'+result.count+' '+result.rule.name+(result.node.type==='deer'?' + 1 Rough Hide':''))+(result.tool?.broken?' • '+ITEM_NAMES[result.rule.tool]+' broke':''));
  updateGather();

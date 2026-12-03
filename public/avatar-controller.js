@@ -1,8 +1,9 @@
 import * as T from 'three';
+import {PROP_EVENTS,propAt} from './avatar-events.js';
 // Visual state only: inventory, world actions and saves remain authoritative.
 export function createAvatarController(model,clips,props){
  const mixer=new T.AnimationMixer(model),actions=new Map(clips.map(c=>[c.name,mixer.clipAction(c)])),grip=model.getObjectByName('Grip_R');
- const fading=new Map();let active=null,name='',once=false,remaining=0,override=null,prop=null,shownSource=null,lastHeld;
+ const fading=new Map();let active=null,name='',once=false,remaining=0,override=null,prop=null,shownSource=null,lastHeld,shot=null;
  function play(next,oneShot=false){
   const action=actions.get(next);if(!action)return false;
   if(active===action&&once===oneShot&&!oneShot)return true;
@@ -18,19 +19,22 @@ export function createAvatarController(model,clips,props){
   if(prop&&grip)grip.remove(prop);shownSource=source;prop=null;
   if(grip&&source){prop=source.clone(true);grip.add(prop);}
  }
- function trigger(clip,item=null){
+ function finishContact(){if(shot?.onContact&&!shot.contacted){shot.contacted=true;shot.onContact();}}
+ function trigger(clip,item=null,options={}){
   if(remaining>0||!play(clip,true))return false;
-  remaining=actions.get(clip).getClip().duration;override=item;return true;
+  remaining=actions.get(clip).getClip().duration;override=item;
+  shot={clip,time:0,item,previous:options.previous??null,onContact:options.onContact,contacted:false};
+  show(propAt(clip,0,item,shot.previous));return true;
  }
- function cancel(){remaining=0;override=null;}
+ function cancel(){finishContact();remaining=0;override=null;shot=null;}
  return {trigger,cancel,get busy(){return remaining>0;},get name(){return name;},
  update(dt,speed,held,exhausted,crafting=false){
   if(!Number.isFinite(dt)||dt<=0)return;
   held=held||null;const changed=lastHeld!==undefined&&held!==lastHeld,previous=lastHeld;lastHeld=held;
   const moving=speed>.12;
   if(moving)cancel();
-  if(!moving&&!crafting&&changed&&!remaining)trigger(held?(previous?'switch_item':'equip'):'unequip',held||previous);
-  if(remaining>0){show(override);}
+  if(!moving&&!crafting&&changed&&!remaining)trigger(held?(previous?'switch_item':'equip'):'unequip',held,{previous});
+  if(remaining>0){show(propAt(shot.clip,shot.time,shot.item,shot.previous));}
   else{
    const next=moving?(speed>2?'run':'walk'):crafting?'craft':exhausted?'exhausted_idle':held==='axe'?'hold_hatchet':held==='pickaxe'?'hold_pickaxe':['wood','berries'].includes(held)?'hold_resource':'idle';
    if(!play(next))play('idle');
@@ -38,7 +42,7 @@ export function createAvatarController(model,clips,props){
    show(crafting&&!moving?null:held);
   }
   mixer.update(dt);
-  if(remaining>0){remaining=Math.max(0,remaining-dt);if(remaining<1e-6)remaining=0;}
+  if(remaining>0){shot.time+=dt;remaining=Math.max(0,remaining-dt);const event=PROP_EVENTS[shot.clip]?.contact;if(event!==undefined&&shot.time>=event)finishContact();show(propAt(shot.clip,shot.time,shot.item,shot.previous));if(remaining<1e-6)cancel();}
   for(const [action,time] of fading){if(action===active){fading.delete(action);continue;}if(time<=dt){action.stop();fading.delete(action);}else fading.set(action,time-dt);}
  }};
 }
