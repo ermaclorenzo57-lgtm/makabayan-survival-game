@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {ATLAS_ZONES,canTravelAtlas,mountWorldAtlas} from './world-atlas.js';
 import {createAvatarController} from './avatar-controller.js';
 import {travelSpeed} from './locomotion.js';
 import {buildTreeVisuals,treeDimensions} from './tree-models.js';
@@ -957,39 +958,40 @@ document.getElementById('restore-world').addEventListener('click',()=>{
 document.addEventListener('inventory-consume',e=>{const {index,id}=e.detail||{};if(inventory.snapshot()[index]?.id!==id)return;if(restState){document.getElementById('bag-consume-status').textContent='Stand before using supplies';return;}if(avatarController?.busy){document.getElementById('bag-consume-status').textContent='Finish current interaction first';return;}const result=id==='water_pouch'?needs.fill(inventory,index,nearSpring()):needs.use(inventory,index);message(result==='Used'?'Supplies restored':result==='Filled'?'Waterskin filled':result);document.getElementById('bag-consume-status').textContent=result==='Used'?'Supplies restored':result;refreshNeeds();if(result==='Used'){avatarAction(id==='water_pouch_full'?'drink':'eat',id==='berries'?'berries':null);gameAudio.play(id==='water_pouch_full'?'water':'eat');}if(result==='Used'||result==='Filled')saveNow();});
 const travelPanel=document.getElementById('travel-panel'),travelButton=document.getElementById('world-travel');
 let exitArmed=true,selectedDestination=zoneId,travelPending=false;
-const destinationNames={home:'Home Woodland',forest:'Mossveil Forest',mountains:'Greycrag Mountains'};
-const destinationDescription={home:'Your permanent sanctuary. Build, farm and store supplies here. 36 × 36 tiles.',forest:'Green expedition • 25 × 25 • Up to 82 Wood and 32 Rock • 3 supply chests.',mountains:'Green expedition • 25 × 25 • Up to 30 Wood and 96 Rock • 3 supply chests.'};
+const atlas=mountWorldAtlas(travelPanel.querySelector('.world-atlas'));
+travelPanel.querySelector('.world-legend').innerHTML='<b>Green • Easy / safe</b> &nbsp; <span style="color:#edca71">Yellow • Medium</span> &nbsp; <span style="color:#e88879">Red • Hard</span> &nbsp; <span style="color:#c1a1ee">Violet • Supernatural</span> &nbsp; • Locked regions are coming later. Existing expeditions refresh after 10 minutes away.';
 function refreshTravel(){
  for(const el of travelPanel.querySelectorAll('[data-zone]')){
   const id=el.dataset.zone,record=zones[id],remaining=record?.leftAt!=null?Math.max(0,GREEN_RESET_MS-(Date.now()-record.leftAt)):0;
   el.classList.toggle('current-location',id===zoneId);
   el.setAttribute('aria-pressed',String(id===selectedDestination));
-  el.querySelector('small').textContent=id===zoneId?'You are here':id==='home'?'Permanent base':remaining>0?'Refresh in '+Math.ceil(remaining/60000)+' min':'Fresh expedition';
+  el.querySelector('small').textContent=!canTravelAtlas(id)?'Locked • Coming later':id===zoneId?'You are here':id==='home'?'Permanent base':remaining>0?'Refresh in '+Math.ceil(remaining/60000)+' min':'Fresh expedition';
  }
  const current=selectedDestination===zoneId,record=zones[selectedDestination],remaining=record?.leftAt!=null?Math.max(0,GREEN_RESET_MS-(Date.now()-record.leftAt)):0;
- document.getElementById('travel-destination').textContent=destinationNames[selectedDestination];
- document.getElementById('travel-description').textContent=destinationDescription[selectedDestination];
- document.getElementById('travel-state').textContent=current?'Current location • Return to exploration':selectedDestination==='home'?'Your buildings and supplies remain saved.':remaining>0?'Revisit available • Refresh in '+Math.ceil(remaining/60000)+' min':'Fresh resources and randomized supplies';
- const enter=document.getElementById('travel-enter');enter.textContent=current?'Return to location':'Travel to location';enter.disabled=travelPending;
+ const destination=ATLAS_ZONES[selectedDestination],locked=!canTravelAtlas(selectedDestination);
+ document.getElementById('travel-destination').textContent=destination.name;
+ document.getElementById('travel-description').textContent=destination.description;
+ document.getElementById('travel-state').textContent=locked?'Locked • Future update':current?'Current location • Return to exploration':selectedDestination==='home'?'Your buildings and supplies remain saved.':remaining>0?'Revisit available • Refresh in '+Math.ceil(remaining/60000)+' min':'Fresh resources and randomized supplies';
+ const enter=document.getElementById('travel-enter');enter.textContent=locked?'Location locked':current?'Return to location':'Travel to location';enter.disabled=travelPending||locked;
 }
 function openTravel(){
  if(restState||modalOpen()||buildMode||avatarController?.busy||needs.defeated()||travelPending)return false;
  keys.clear();setAuto(false);previewPose=null;selectedDestination=zoneId;
- document.getElementById('travel-error').textContent='';refreshTravel();travelPanel.showModal();exitArmed=false;return true;
+ document.getElementById('travel-error').textContent='';refreshTravel();travelPanel.showModal();atlas.open(zoneId);exitArmed=false;return true;
 }
 travelButton.addEventListener('click',openTravel);
 document.getElementById('travel-close').addEventListener('click',()=>travelPanel.close());
-travelPanel.addEventListener('close',()=>{keys.clear();setAuto(false);});
+travelPanel.addEventListener('close',()=>{atlas.close();keys.clear();setAuto(false);});
 for(const el of travelPanel.querySelectorAll('[data-zone]'))el.addEventListener('click',()=>{selectedDestination=el.dataset.zone;document.getElementById('travel-error').textContent='';refreshTravel();});
 document.getElementById('travel-enter').addEventListener('click',()=>{
- const id=selectedDestination;if(travelPending||!Object.hasOwn(destinationNames,id))return;
+ const id=selectedDestination;if(travelPending||!canTravelAtlas(id))return;
  if(id===zoneId){travelPanel.close();return;}
  const old=expedition?.leftAt;if(away)expedition.leftAt=Date.now();
  if(!saveNow()){if(away)expedition.leftAt=old;document.getElementById('travel-error').textContent='Travel unavailable: local save failed. Your location has not changed.';return;}
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.58';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.59';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
