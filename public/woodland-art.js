@@ -88,5 +88,22 @@ export function createWoodlandArt(){
   box(p,soot,0,.19,.13,.32,.24,.25);lump(p,ember,0,.13,.245,.105,.04,.075);box(p,rim,0,.36,.285,.34,.07,.14);
   mesh(p,cylGeo,soot,0,.62,-.035,.16,.24,.16);mesh(p,cylGeo,rim,0,.74,-.035,.19,.055,.19);return p;
  }
- return {pump,cart,bundle,deer,crow,hearth,tanning,masonry,bedroll,materialNode,smelter};
+ // Three roots per plot are rendered in three instanced batches with shared geometry.
+ const cropLeaf=mat(0x6c8647),cropLeafLight=mat(0x9aa35b),cropRoot=mat(0xc08242),cropStem=mat(0x617342);
+ const cropLeafGeo=new T.BufferGeometry();
+ cropLeafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.35,.42,0,0,.55,.11,.35,.42,0,0,1,0],3));
+ cropLeafGeo.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);cropLeafGeo.computeVertexNormals();cropLeaf.side=T.DoubleSide;cropLeafLight.side=T.DoubleSide;
+ function cropPlant(stage,ground){
+  const root=new T.Group(),pose=new T.Object3D(),stems=[],leafA=[],leafB=[],roots=[];
+  const size=[0,.26,.50,.78,1][stage],positions=[[-.22,-.19],[.22,-.17],[.04,.23]];
+  for(const [i,[x,z]] of positions.entries()){
+   const y=ground(x,z);
+   stems.push([x,y+.055*size,z,.018,.11*size,.018,0,0,0]);
+   if(stage===4)roots.push([x,y+.022,z,.08,.047,.075,0,i*.8,0]);
+   for(let j=0;j<5;j++){const angle=j*Math.PI*2/5+i*.72,tilt=.68+(j%2)*.22;const leaf=[x,y+.052*size,z,.15*size,.29*size,.15*size,tilt,angle,0];(j%2?leafA:leafB).push(leaf);}
+  }
+  for(const [geometry,material,parts] of [[cylGeo,cropStem,stems],[cropLeafGeo,cropLeaf,leafA],[cropLeafGeo,cropLeafLight,leafB],[sphereGeo,cropRoot,roots]]){if(!parts.length)continue;const batch=new T.InstancedMesh(geometry,material,parts.length);parts.forEach(([x,y,z,sx,sy,sz,rx,ry,rz],i)=>{pose.position.set(x,y,z);pose.scale.set(sx,sy,sz);pose.rotation.set(rx,ry,rz,'YXZ');pose.updateMatrix();batch.setMatrixAt(i,pose.matrix);});batch.instanceMatrix.needsUpdate=true;batch.castShadow=true;batch.receiveShadow=true;root.add(batch);}
+  return root;
+ }
+ return {pump,cart,bundle,deer,crow,hearth,tanning,masonry,bedroll,materialNode,smelter,cropPlant};
 }

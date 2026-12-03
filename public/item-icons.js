@@ -40,18 +40,20 @@ export const ITEM_ICONS=Object.freeze({
   "chain": "./assets/items/chain.svg",
   "hinge": "./assets/items/hinge.svg",
   "ham": "./assets/items/ham.svg",
-  "seeds": "./assets/items/seeds.svg"
+  "seeds": "./assets/items/seeds.svg",
+  "duskroot": "./assets/items/duskroot.svg"
 });
-export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",water_pouch_full:"Filled Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",bedroll:"Wanderer's Bedroll",cut_stone:"Cut Stone",spear:"Thornwood Spear",wood:'Wood',rock:'Rock',berries:'Berries',fiber:"Mistwoven Fiber",resin:"Amber Resin",rope:"Twisted Rope",copper_ore:"Copper Ore",iron_ore:"Iron Ore",copper_ingot:"Copper Ingot",iron_ingot:"Iron Ingot",leather:"Cured Leather",smelter:"Ashstone Smelter",nails:"Iron Nails",bolts:"Forged Bolts",spring:"Coil Spring",chain:"Iron Chain",hinge:"Iron Hinges",ham:"Smoked Ham",seeds:"Seeds"});
+export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",water_pouch_full:"Filled Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",bedroll:"Wanderer's Bedroll",cut_stone:"Cut Stone",spear:"Thornwood Spear",wood:'Wood',rock:'Rock',berries:'Berries',fiber:"Mistwoven Fiber",resin:"Amber Resin",rope:"Twisted Rope",copper_ore:"Copper Ore",iron_ore:"Iron Ore",copper_ingot:"Copper Ingot",iron_ingot:"Iron Ingot",leather:"Cured Leather",smelter:"Ashstone Smelter",nails:"Iron Nails",bolts:"Forged Bolts",spring:"Coil Spring",chain:"Iron Chain",hinge:"Iron Hinges",ham:"Smoked Ham",seeds:"Seeds",duskroot:"Duskroot Carrot"});
 // Original in-world lore; descriptive flavor is separate from implemented mechanics.
 export const ITEM_LORE=Object.freeze({
+  duskroot:{category:'Cultivated food',description:'A copper-orange root with dusky green leaves, cultivated by the forgotten woodland households.',use:'Harvest from mature watered soil. Eat to restore 16 character hunger, 3 thirst and 4 health.'},
 nails:{"category":"Salvaged fastener","description":"Weathered iron pins recovered from old coffers.","use":"Expedition chests; medieval storage recipes."},
 bolts:{"category":"Salvaged fastener","description":"Heavy threaded fittings from forgotten mechanisms.","use":"Expedition chests; reinforced storage."},
 spring:{"category":"Mechanical salvage","description":"A rare coiled fitting from an ancient mechanism.","use":"Expedition chests; reserved for future repairs."},
 chain:{"category":"Mechanical salvage","description":"Short lengths of dark interlocked iron.","use":"Expedition chests; reinforced storage."},
 hinge:{"category":"Salvaged fastener","description":"Worn fittings from abandoned coffers.","use":"Expedition chests; both chest recipes."},
 ham:{"category":"Prepared food","description":"A preserved portion of smoked meat wrapped for travel.","use":"Eat to restore 40 character hunger and 8 health points."},
-seeds:{"category":"Farming material","description":"Small brown seeds gathered from woodland reeds.","use":"Sometimes obtained with fiber; reserve for future planting."},
+seeds:{"category":"Farming material","description":"Small brown seeds gathered from woodland reeds.","use":"Equip and plant on tilled soil at home. Water to grow Duskroot Carrots."},
   fiber:{"category":"Raw material","description":"Olive-green and weathered brown reeds from beneath the woodland mist.","use":"Gather by hand at home or in green expeditions; sometimes yields Seeds. Craft Twisted Rope."},
   resin:{"category":"Raw material","description":"Golden droplets hardened on fallen woodland bark.","use":"Gather by hand in green expeditions; used in the waterskin recipe."},
   rope:{"category":"Refined material","description":"Braided strands coiled by the old village weavers.","use":"Craft from Mistwoven Fiber; used in the bedroll recipe."},
