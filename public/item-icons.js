@@ -33,12 +33,26 @@ export const ITEM_ICONS=Object.freeze({
   "copper_ingot": "./assets/items/copper_ingot.svg",
   "iron_ingot": "./assets/items/iron_ingot.svg",
   "leather": "./assets/items/leather.svg",
-  "smelter": "./assets/items/smelter.svg"
+  "smelter": "./assets/items/smelter.svg",
+  "nails": "./assets/items/nails.svg",
+  "bolts": "./assets/items/bolts.svg",
+  "spring": "./assets/items/spring.svg",
+  "chain": "./assets/items/chain.svg",
+  "hinge": "./assets/items/hinge.svg",
+  "ham": "./assets/items/ham.svg",
+  "seeds": "./assets/items/seeds.svg"
 });
-export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",water_pouch_full:"Filled Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",bedroll:"Wanderer's Bedroll",cut_stone:"Cut Stone",spear:"Thornwood Spear",wood:'Wood',rock:'Rock',berries:'Berries',fiber:"Mistwoven Fiber",resin:"Amber Resin",rope:"Twisted Rope",copper_ore:"Copper Ore",iron_ore:"Iron Ore",copper_ingot:"Copper Ingot",iron_ingot:"Iron Ingot",leather:"Cured Leather",smelter:"Ashstone Smelter"});
+export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",water_pouch_full:"Filled Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",bedroll:"Wanderer's Bedroll",cut_stone:"Cut Stone",spear:"Thornwood Spear",wood:'Wood',rock:'Rock',berries:'Berries',fiber:"Mistwoven Fiber",resin:"Amber Resin",rope:"Twisted Rope",copper_ore:"Copper Ore",iron_ore:"Iron Ore",copper_ingot:"Copper Ingot",iron_ingot:"Iron Ingot",leather:"Cured Leather",smelter:"Ashstone Smelter",nails:"Iron Nails",bolts:"Forged Bolts",spring:"Coil Spring",chain:"Iron Chain",hinge:"Iron Hinges",ham:"Smoked Ham",seeds:"Seeds"});
 // Original in-world lore; descriptive flavor is separate from implemented mechanics.
 export const ITEM_LORE=Object.freeze({
-  fiber:{"category":"Raw material","description":"Pale reed strands from beneath the woodland mist.","use":"Gather by hand in green expeditions; craft Twisted Rope."},
+nails:{"category":"Salvaged fastener","description":"Weathered iron pins recovered from old coffers.","use":"Expedition chests; medieval storage recipes."},
+bolts:{"category":"Salvaged fastener","description":"Heavy threaded fittings from forgotten mechanisms.","use":"Expedition chests; reinforced storage."},
+spring:{"category":"Mechanical salvage","description":"A rare coiled fitting from an ancient mechanism.","use":"Expedition chests; reserved for future repairs."},
+chain:{"category":"Mechanical salvage","description":"Short lengths of dark interlocked iron.","use":"Expedition chests; reinforced storage."},
+hinge:{"category":"Salvaged fastener","description":"Worn fittings from abandoned coffers.","use":"Expedition chests; both chest recipes."},
+ham:{"category":"Prepared food","description":"A preserved portion of smoked meat wrapped for travel.","use":"Eat to restore 40 character hunger and 8 health points."},
+seeds:{"category":"Farming material","description":"Small brown seeds gathered from woodland reeds.","use":"Sometimes obtained with fiber; reserve for future planting."},
+  fiber:{"category":"Raw material","description":"Olive-green and weathered brown reeds from beneath the woodland mist.","use":"Gather by hand at home or in green expeditions; sometimes yields Seeds. Craft Twisted Rope."},
   resin:{"category":"Raw material","description":"Golden droplets hardened on fallen woodland bark.","use":"Gather by hand in green expeditions; used in the waterskin recipe."},
   rope:{"category":"Refined material","description":"Braided strands coiled by the old village weavers.","use":"Craft from Mistwoven Fiber; used in the bedroll recipe."},
   copper_ore:{"category":"Raw mineral","description":"Muted green veins mark this fragment of the hills.","use":"Gather from deposits in Greycrag; refine at the Ashstone Smelter."},
@@ -59,8 +73,8 @@ export const ITEM_LORE=Object.freeze({
   },
   "hoe": {"category":"Farming tool","description":"A humble stone blade carried by those who still believe the earth can give life beneath the mist.","use":"Equip and till clear land. Each new tile costs one durability."},
   "watering_can": {"category":"Farming tool","description":"A weathered vessel sealed with dark resin, carrying a little of the pond's quiet life into the barren earth.","use":"Equip near the pond to refill six charges. Water tilled soil one tile at a time."},
-  "chest": {"category":"Furniture","description":"A weathered timber coffer with dark iron bands. Even the forgotten households kept a small place for the things they could not bear to lose.","use":"Place on a floor in Build Mode. Stores twelve stacks. Recipe locked until required materials are implemented; Free Crafting can test it."},
-  "chest2": {"category":"Furniture","description":"A gilded coffer whose reinforced bands recall the wealthy halls of a vanished age.","use":"Place on a floor in Build Mode. Stores twenty-four stacks. Recipe locked until required materials are implemented; Free Crafting can test it."},
+  "chest": {"category":"Furniture","description":"A weathered timber coffer with dark iron bands. Even the forgotten households kept a small place for the things they could not bear to lose.","use":"Place on a floor in Build Mode. Stores twelve stacks. Craft with planks, Iron Nails, Iron Hinges and Leather Strips."},
+  "chest2": {"category":"Furniture","description":"A gilded coffer whose reinforced bands recall the wealthy halls of a vanished age.","use":"Place on a floor in Build Mode. Stores twenty-four stacks. Craft using refined materials and salvaged fittings."},
   "woodbench": {"category":"Workstation","description":"A scarred timber table from the age of forgotten carpenters. Patient hands once shaped shelter here while the mist crept between the trees.","use":"Place on a floor in Build Mode. Processes one Wood into one Wooden Plank every ten seconds."},
   "plank": {"category":"Refined material","description":"A carefully squared board, pale beneath its weathered grain. The forest's rough timber becomes the promise of a sturdier home.","use":"Produced at the Woodworking Bench. Store for future advanced recipes and building upgrades."},
   "water_pouch": {"category":"Container","description":"A weathered pouch carried by wanderers through the mist.","use":"Fill at the fictional woodland spring beside the pond. The broken pump cannot refill it yet."},
@@ -93,7 +107,7 @@ export const ITEM_LORE=Object.freeze({
     "use": "Eat to restore 8 character hunger, 4 thirst and 3 health points. Bushes regrow after a short interval."
   }
 });
-export const ITEM_TIERS=Object.freeze(Object.fromEntries(Object.keys(ITEM_NAMES).map(id=>[id,['chest2','copper_ingot','iron_ingot'].includes(id)?3:['rope','leather','copper_ore','iron_ore','smelter','plank','cut_stone','leather_strips','coal','woodbench','tanning_table','stone_table','chest','bedroll','water_pouch_full','cooked_meat'].includes(id)?2:1])));
+export const ITEM_TIERS=Object.freeze(Object.fromEntries(Object.keys(ITEM_NAMES).map(id=>[id,['chest2','copper_ingot','iron_ingot','spring'].includes(id)?3:['nails','bolts','chain','hinge','rope','leather','copper_ore','iron_ore','smelter','plank','cut_stone','leather_strips','coal','woodbench','tanning_table','stone_table','chest','bedroll','water_pouch_full','cooked_meat'].includes(id)?2:1])));
 export const itemTier=id=>ITEM_TIERS[id]||0;
 export function getItemLore(id){return Object.hasOwn(ITEM_LORE,id)?ITEM_LORE[id]:null;}
 export function renderItemIcon(element,id){

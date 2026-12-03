@@ -1,5 +1,5 @@
 // Abstract fictional character stats, not human nutrition guidance.
-export const FOOD_EFFECTS=Object.freeze({berries:{hunger:8,thirst:4,health:3},cooked_meat:{hunger:30,thirst:0,health:12}});
+export const FOOD_EFFECTS=Object.freeze({berries:{hunger:8,thirst:4,health:3},cooked_meat:{hunger:30,thirst:0,health:12},ham:{hunger:40,thirst:0,health:8}});
 export const NEED_RATES=Object.freeze({hunger:100/1200,thirst:100/900});
 export const BERRY_REGROW_SECONDS=180;
 export const HEALTH_BALANCE=Object.freeze({depletionPerSecond:1,regenerationPerSecond:.4,regenThreshold:35,recoveryHealth:50,recoveryNeeds:35});

@@ -21,10 +21,12 @@ function validZonePosition(z){
  return !!z.player&&['x','z','rotation'].every(k=>Number.isFinite(z.player[k]))&&Math.abs(z.player.x)<=GREEN_SIZE/2&&Math.abs(z.player.z)<=GREEN_SIZE/2&&Math.abs(z.player.rotation)<=1e6&&(z.layoutSize===undefined||[LEGACY_GREEN_SIZE,GREEN_SIZE].includes(z.layoutSize));
 }
 // Raw wood and rock excluded from loot: per-layout resource ceilings remain exact.
-const TABLE={forest:[['berries',1,5,25],['ragged_fabric',1,3,24],['plank',1,3,18],['coal',1,2,11],['animal_hide',1,2,12],['leather_strips',1,2,6],['water_pouch_full',1,1,4]],mountains:[['ragged_fabric',1,3,24],['cut_stone',1,3,22],['coal',1,4,20],['berries',1,4,14],['plank',1,2,10],['leather_strips',1,2,6],['water_pouch_full',1,1,4]]};
+const LEGACY_TABLE={forest:[['berries',1,5,25],['ragged_fabric',1,3,24],['plank',1,3,18],['coal',1,2,11],['animal_hide',1,2,12],['leather_strips',1,2,6],['water_pouch_full',1,1,4]],mountains:[['ragged_fabric',1,3,24],['cut_stone',1,3,22],['coal',1,4,20],['berries',1,4,14],['plank',1,2,10],['leather_strips',1,2,6],['water_pouch_full',1,1,4]]};
+const SALVAGE={forest:[['nails',1,3,19],['bolts',1,2,10],['spring',1,1,3],['chain',1,2,9],['hinge',1,2,11],['ham',1,2,15],['rope',1,2,12],['resin',1,2,10],['seeds',1,2,12]],mountains:[['nails',1,4,21],['bolts',1,3,17],['spring',1,1,6],['chain',1,2,13],['hinge',1,2,12],['ham',1,2,14],['rope',1,2,8],['iron_ingot',1,1,5],['seeds',1,2,7]]};
+const TABLE=Object.fromEntries(Object.entries(LEGACY_TABLE).map(([id,rows])=>[id,[...rows.map(r=>r[0]==='leather_strips'?[r[0],1,3,18]:r),...SALVAGE[id]]]));
 export function rollLoot(id,seed,index){
  const random=rng((seed^Math.imul(index+1,0x9e3779b9))>>>0),pool=TABLE[id].slice(),result=[];
- const count=2+Math.floor(random()*3);
+ const count=3+Math.floor(random()*3);
  for(let j=0;j<count;j++){let r=random()*pool.reduce((sum,p)=>sum+p[3],0),k=0;while(k<pool.length-1&&r>=pool[k][3])r-=pool[k++][3];const [item,min,max]=pool.splice(k,1)[0];result.push({id:item,count:min+Math.floor(random()*(max-min+1))});}
  return result;
 }

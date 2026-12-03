@@ -39,13 +39,14 @@ export function harvestResource(nodes,position,inventory,radius=1.45,preferredSl
  }
  const hits=(node.hits||0)+1,finished=hits>=rule.hits,count=node.quantity;
  const reward=finished?{id:rule.id,name:rule.name,count}:null;
+ const seedBonus=finished&&node.type==='fiber'&&node.seedReward===true;
  let tool=null;
  if(rule.tool){tool=inventory.useTool(rule.tool,reward,preferredSlot);if(tool.status!=='used')return {status:tool.status,node,rule};}
- else if(reward&&!inventory.addItem(reward,20))return {status:'full',node,rule};
+ else if(reward&&!(seedBonus?inventory.addItems([reward,{id:'seeds',name:'Seeds',count:1}]):inventory.addItem(reward,20)))return {status:'full',node,rule};
  node.hits=hits;
  if(!finished)return {status:'working',node,rule,hits,tool};
  node.ripe=false;node.quantity=0;
- return {status:'picked',node,rule,count,tool};
+ return {status:'picked',node,rule,count,tool,seedBonus};
 }
 export function findGatherPath(position,nodes,openAt,half=18,step=.5,radius=1.45){
  const live=nodes.filter(n=>n.ripe&&n.quantity>0);

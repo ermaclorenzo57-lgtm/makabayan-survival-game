@@ -29,10 +29,10 @@ export function createWoodlandArt(){
   for(const x of [-.19,.19])box(p,trim,x,.113,.365,.034,.019,.19);
   return p;
  }
- const reed=mat(0x69784b),reedTip=mat(0xbaa47a),amber=mat(0xb4863e),copper=mat(0x819b73),rust=mat(0x88604c),oreDark=mat(0x494e49);
+ const reed=mat(0x59633b),reedTip=mat(0x90754b),dryReed=mat(0x786044),amber=mat(0xb4863e),copper=mat(0x819b73),rust=mat(0x88604c),oreDark=mat(0x494e49);
  function materialNode(type){
   const p=new T.Group();
-  if(type==='fiber'){for(let i=0;i<9;i++){const x=Math.sin(i*2.4)*.18,z=Math.cos(i*2.4)*.17,h=.24+(i%4)*.075;limb(p,reed,[x,0,z],[x*1.4,h,z*1.4],.012,.005);limb(p,reedTip,[x*1.4,h-.05,z*1.4],[x*1.4,h+.055,z*1.4],.022,.009);limb(p,reed,[x,h*.35,z],[x+.11,h*.65,z-.08],.012,.003);}}
+  if(type==='fiber'){for(let i=0;i<9;i++){const x=Math.sin(i*2.4)*.18,z=Math.cos(i*2.4)*.17,h=.32+(i%4)*.09;limb(p,i%3===0?dryReed:reed,[x,0,z],[x*1.4,h,z*1.4],.012,.005);limb(p,reedTip,[x*1.4,h-.05,z*1.4],[x*1.4,h+.055,z*1.4],.022,.009);limb(p,i%3===0?dryReed:reed,[x,h*.35,z],[x+.15,h*.65,z-.08],.018,.003);}}
   else if(type==='resin'){lump(p,darkWood,0,.075,0,.27,.09,.17,0,.4);for(let i=0;i<5;i++){box(p,bark,-.17+i*.08,.11,.02,.035,.025,.22,0,.4);lump(p,amber,-.16+i*.08,.14,Math.sin(i*2)*.08,.045,.035,.047);}}
   else{const tint=type==='copper_ore'?copper:rust;lump(p,oreDark,0,.17,0,.31,.21,.27,0,.4,.1);lump(p,rock,-.16,.09,.10,.15,.12,.16,0,.5);for(let i=0;i<6;i++){const angle=i*1.9;box(p,tint,Math.cos(angle)*.19,.17+(i%3)*.045,Math.sin(angle)*.16,.12,.05,.09,.35,angle,.4);}}
   return p;
