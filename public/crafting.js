@@ -1,20 +1,20 @@
 import {inventory} from './inventory.js';
 import {devSettings} from './dev-settings.js';
 import {ITEM_NAMES,renderItemIcon,getItemLore} from './item-icons.js';
-import {RECIPES,toolMax,WATER_CAPACITY,CHEST_CAPACITY,CHEST2_CAPACITY,CRAFT_SECONDS} from './crafting-rules.js';
+import {RECIPES,toolMax,WATER_CAPACITY,CHEST_CAPACITY,CHEST2_CAPACITY,CRAFT_SECONDS,isWeapon,ATTACK_POWER} from './crafting-rules.js';
 import {craftQueue} from './craft-queue.js';
 function mountCrafting(){
  const panel=document.getElementById('craft-panel'),toggle=document.getElementById('craft-toggle'),close=document.getElementById('craft-close'),list=document.getElementById('craft-recipes'),status=document.getElementById('craft-status');
  if(!panel||!toggle||!close||!list||!status)return;
  const details=document.getElementById('craft-detail'),filters=document.getElementById('craft-filters');
  let selected=RECIPES[0].id,filter='all';
- const category=id=>['axe','pickaxe','hoe','watering_can','spear'].includes(id)?'tools':['chest','chest2','woodbench','campfire','tanning_table','stone_table','bedroll','smelter'].includes(id)?'furniture':'supplies';
- const filterButtons=Object.entries({all:'All',tools:'Tools',supplies:'Supplies',furniture:'Furniture'}).map(([key,label])=>{const el=document.createElement('button');el.type='button';el.textContent=label;el.addEventListener('click',()=>{filter=key;if(filter!=='all'&&category(selected)!==filter)selected=RECIPES.find(r=>category(r.id)===filter).id;refresh();});filters.append(el);return {key,el};});
+ const category=id=>isWeapon(id)?'weapons':['axe','pickaxe','hoe','watering_can'].includes(id)?'tools':['chest','chest2','woodbench','campfire','tanning_table','stone_table','bedroll','smelter'].includes(id)?'furniture':'supplies';
+ const filterButtons=Object.entries({all:'All',tools:'Tools',weapons:'Weapons',supplies:'Supplies',furniture:'Furniture'}).map(([key,label])=>{const el=document.createElement('button');el.type='button';el.textContent=label;el.addEventListener('click',()=>{filter=key;if(filter!=='all'&&category(selected)!==filter)selected=RECIPES.find(r=>category(r.id)===filter).id;refresh();});filters.append(el);return {key,el};});
  const rows=RECIPES.map(recipe=>{
   const card=document.createElement('article');card.className='recipe-card';
   const icon=document.createElement('div');icon.className='recipe-icon';renderItemIcon(icon,recipe.id);
   const heading=document.createElement('h3');heading.textContent=ITEM_NAMES[recipe.id];
-  const durability=document.createElement('p');durability.className='recipe-meta';durability.textContent=recipe.id==='rope'?'Refined material • woven from fiber':recipe.id==='smelter'?'Refines ore into ingots':recipe.id==='bedroll'?'Rest furniture • place on floor or dry ground':recipe.id==='stone_table'?'Refines Rock into Cut Stone':recipe.id==='water_pouch'?'Empty container • fill at woodland spring':recipe.id==='campfire'?'Cook venison or make charcoal':recipe.id==='tanning_table'?'Refine hide into leather strips':recipe.id==='woodbench'?'Processes Wood into Planks • place on floor':recipe.id==='chest2'?'Storage: '+CHEST2_CAPACITY+' slots • reinforced storage':recipe.id==='chest'?'Storage: '+CHEST_CAPACITY+' slots • place in Build Mode':recipe.id==='watering_can'?'Capacity: '+WATER_CAPACITY+' tiles • craft empty':'Durability: '+toolMax(recipe.id)+' / '+toolMax(recipe.id);
+  const durability=document.createElement('p');durability.className='recipe-meta';durability.textContent=isWeapon(recipe.id)?'Game power: '+ATTACK_POWER[recipe.id]+' • Durability: '+toolMax(recipe.id):recipe.id==='rope'?'Refined material • woven from fiber':recipe.id==='smelter'?'Refines ore into ingots':recipe.id==='bedroll'?'Rest furniture • place on floor or dry ground':recipe.id==='stone_table'?'Refines Rock into Cut Stone':recipe.id==='water_pouch'?'Empty container • fill at woodland spring':recipe.id==='campfire'?'Cook venison or make charcoal':recipe.id==='tanning_table'?'Refine hide into leather strips':recipe.id==='woodbench'?'Processes Wood into Planks • place on floor':recipe.id==='chest2'?'Storage: '+CHEST2_CAPACITY+' slots • reinforced storage':recipe.id==='chest'?'Storage: '+CHEST_CAPACITY+' slots • place in Build Mode':recipe.id==='watering_can'?'Capacity: '+WATER_CAPACITY+' tiles • craft empty':'Durability: '+toolMax(recipe.id)+' / '+toolMax(recipe.id);
   const lore=document.createElement('p');lore.className='recipe-lore';lore.textContent=getItemLore(recipe.id).description;
   const ingredients=document.createElement('div');ingredients.className='recipe-ingredients';
   const requirements=Object.entries(recipe.ingredients).map(([id,count])=>{

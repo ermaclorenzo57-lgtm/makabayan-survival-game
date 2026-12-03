@@ -1,5 +1,5 @@
 import {ITEM_NAMES,renderItemIcon,getItemLore,itemTier} from './item-icons.js';
-import {toolMax,RECIPES,WATER_CAPACITY} from './crafting-rules.js';
+import {toolMax,RECIPES,WATER_CAPACITY,isWeapon,ATTACK_POWER} from './crafting-rules.js';
 import {createQuickSlots} from './quick-slots.js';
 import {devSettings} from './dev-settings.js';
 // Inventory state and HUD. Gathering and persistence are intentionally separate.
@@ -46,7 +46,7 @@ export function createInventory(capacity=16){
   commit(next,map);return true;
  }
  function sort(){
-  const order=['axe','pickaxe','hoe','watering_can','chest','chest2','woodbench','campfire','tanning_table','stone_table','smelter','bedroll','spear','water_pouch','water_pouch_full','wood','plank','rock','cut_stone','ragged_fabric','coal','animal_hide','leather_strips','leather','fiber','resin','rope','copper_ore','iron_ore','copper_ingot','iron_ingot','nails','bolts','hinge','chain','spring','seeds','duskroot','berries','raw_meat','cooked_meat','ham'],rank=id=>{const i=order.indexOf(id);return i<0?order.length:i;};
+  const order=['axe','pickaxe','hoe','watering_can','chest','chest2','woodbench','campfire','tanning_table','stone_table','smelter','bedroll','spear','wispwood_wand','ashen_oathblade','runebound_maul','moonveil_scepter','frostglass_relic','water_pouch','water_pouch_full','wood','plank','rock','cut_stone','ragged_fabric','coal','animal_hide','leather_strips','leather','fiber','resin','rope','copper_ore','iron_ore','copper_ingot','iron_ingot','nails','bolts','hinge','chain','spring','wisp_sigil','ember_mark','moonshard','seeds','duskroot','berries','raw_meat','cooked_meat','ham'],rank=id=>{const i=order.indexOf(id);return i<0?order.length:i;};
   const sorted=snapshot().map((item,index)=>({item,index})).filter(e=>e.item).sort((a,b)=>rank(a.item.id)-rank(b.item.id)||a.item.name.localeCompare(b.item.name)||a.index-b.index);
   const next=Array(capacity).fill(null),map=Array(capacity).fill(-1);let cursor=0;
   for(const {item,index} of sorted){let dest=-1;if(stackable(item)&&cursor&&next[cursor-1]?.id===item.id&&next[cursor-1].count<20){const n=Math.min(item.count,20-next[cursor-1].count);next[cursor-1].count+=n;item.count-=n;dest=cursor-1;}if(item.count){dest=cursor;next[cursor++]=item;}map[index]=dest;}
@@ -116,7 +116,7 @@ function mountInventory(inventory){
     const hold=document.getElementById('bag-hold');useItem.hidden=!['berries','duskroot','cooked_meat','ham','water_pouch','water_pouch_full'].includes(item?.id);useItem.disabled=useItem.hidden;useItem.textContent=item?.id==='water_pouch'?'Fill waterskin':item?.id==='water_pouch_full'?'Drink':'Eat';placeItem.hidden=!placeable(item?.id);placeItem.disabled=placeItem.hidden;hold.disabled=!item;hold.textContent=item&&heldIndex===selected?'Unequip':'Hold item';
     for(const b of document.querySelectorAll('[data-assign-quick]')){const n=Number(b.dataset.assignQuick),ref=quickSlots.get(n,slots);b.disabled=!item;b.setAttribute('aria-pressed',String(ref?.index===selected));b.textContent=ref?.index===selected?'Clear '+(n+1):heldIndex===selected?'Stow '+(n+1):'Slot '+(n+1);b.title=ref?ref.item.name:'Unassigned';}
     title.textContent=selected<0?'No item selected':item?item.name:'Empty slot';
-    info.textContent=selected<0?'Select a backpack slot to inspect its contents.':item?(item.id==='watering_can'?'Water: '+item.water+' / '+WATER_CAPACITY:toolMax(item.id)?'Durability: '+item.durability+' / '+toolMax(item.id):'Quantity: '+item.count):'This slot is available for gathered items.';
+    info.textContent=selected<0?'Select a backpack slot to inspect its contents.':item?(item.id==='watering_can'?'Water: '+item.water+' / '+WATER_CAPACITY:toolMax(item.id)?(isWeapon(item.id)?'Game power: '+ATTACK_POWER[item.id]+' • ':'')+'Durability: '+item.durability+' / '+toolMax(item.id):'Quantity: '+item.count):'This slot is available for gathered items.';
     const lore=item?getItemLore(item.id):null;
     lorePanel.hidden=!lore;
     category.textContent=lore?lore.category+' • Tier '+itemTier(item?.id):'';

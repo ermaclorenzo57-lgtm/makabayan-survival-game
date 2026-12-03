@@ -22,6 +22,14 @@ export const ITEM_ICONS=Object.freeze({
   "bedroll": "./assets/items/bedroll.svg",
   "cut_stone": "./assets/items/cut_stone.svg",
   "spear": "./assets/items/spear.svg",
+  "wispwood_wand": "./assets/items/wispwood_wand.svg",
+  "ashen_oathblade": "./assets/items/ashen_oathblade.svg",
+  "runebound_maul": "./assets/items/runebound_maul.svg",
+  "moonveil_scepter": "./assets/items/moonveil_scepter.svg",
+  "frostglass_relic": "./assets/items/frostglass_relic.svg",
+  "wisp_sigil": "./assets/items/wisp_sigil.svg",
+  "ember_mark": "./assets/items/ember_mark.svg",
+  "moonshard": "./assets/items/moonshard.svg",
   "wood": "./assets/items/wood.svg",
   "rock": "./assets/items/rock.svg",
   "berries": "./assets/items/berries.svg",
@@ -43,9 +51,17 @@ export const ITEM_ICONS=Object.freeze({
   "seeds": "./assets/items/seeds.svg",
   "duskroot": "./assets/items/duskroot.svg"
 });
-export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",water_pouch_full:"Filled Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",bedroll:"Wanderer's Bedroll",cut_stone:"Cut Stone",spear:"Thornwood Spear",wood:'Wood',rock:'Rock',berries:'Berries',fiber:"Mistwoven Fiber",resin:"Amber Resin",rope:"Twisted Rope",copper_ore:"Copper Ore",iron_ore:"Iron Ore",copper_ingot:"Copper Ingot",iron_ingot:"Iron Ingot",leather:"Cured Leather",smelter:"Ashstone Smelter",nails:"Iron Nails",bolts:"Forged Bolts",spring:"Coil Spring",chain:"Iron Chain",hinge:"Iron Hinges",ham:"Smoked Ham",seeds:"Seeds",duskroot:"Duskroot Carrot"});
+export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",water_pouch_full:"Filled Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",bedroll:"Wanderer's Bedroll",cut_stone:"Cut Stone",spear:"Thornwood Spear",wispwood_wand:"Wispwood Wand",ashen_oathblade:"Ashen Oathblade",runebound_maul:"Runebound Maul",moonveil_scepter:"Moonveil Scepter",frostglass_relic:"Frostglass Relic",wisp_sigil:"Wisp Sigil",ember_mark:"Ember Mark",moonshard:"Moonshard",wood:'Wood',rock:'Rock',berries:'Berries',fiber:"Mistwoven Fiber",resin:"Amber Resin",rope:"Twisted Rope",copper_ore:"Copper Ore",iron_ore:"Iron Ore",copper_ingot:"Copper Ingot",iron_ingot:"Iron Ingot",leather:"Cured Leather",smelter:"Ashstone Smelter",nails:"Iron Nails",bolts:"Forged Bolts",spring:"Coil Spring",chain:"Iron Chain",hinge:"Iron Hinges",ham:"Smoked Ham",seeds:"Seeds",duskroot:"Duskroot Carrot"});
 // Original in-world lore; descriptive flavor is separate from implemented mechanics.
 export const ITEM_LORE=Object.freeze({
+"wispwood_wand":{"category":"Enchanted equipment","description":"A faintly luminous focus from the mistwood shrines.","use":"Equip as fictional game gear. Individual durability."},
+"ashen_oathblade":{"category":"Enchanted equipment","description":"A spectral blade shaped by the forgotten oaths of Ashenwood.","use":"Equip as fictional game gear. Individual durability."},
+"runebound_maul":{"category":"Enchanted equipment","description":"A floating rune-stone relic crowned with ancient glyphs.","use":"Equip as fictional game gear. Individual durability."},
+"moonveil_scepter":{"category":"Enchanted equipment","description":"A silver-blue focus carrying a sliver of the moonlit veil.","use":"Equip as fictional game gear. Individual durability."},
+"frostglass_relic":{"category":"Enchanted equipment","description":"A crystalline relic preserved in the magic of the northern kingdom.","use":"Equip as fictional game gear. Individual durability."},
+"wisp_sigil":{"category":"Arcane material","description":"An enchanted woodland token found in Mossveil and Greycrag supply chests.","use":"Spend in the fantasy crafting menu."},
+"ember_mark":{"category":"Arcane material","description":"A warm arcane emblem salvaged from expedition supply chests.","use":"Spend in the fantasy crafting menu."},
+"moonshard":{"category":"Arcane material","description":"A rare crystalline token found in Greycrag supply chests.","use":"Spend in the fantasy crafting menu."},
   duskroot:{category:'Cultivated food',description:'A copper-orange root with dusky green leaves, cultivated by the forgotten woodland households.',use:'Harvest from mature watered soil. Eat to restore 16 character hunger, 3 thirst and 4 health.'},
 nails:{"category":"Salvaged fastener","description":"Weathered iron pins recovered from old coffers.","use":"Expedition chests; medieval storage recipes."},
 bolts:{"category":"Salvaged fastener","description":"Heavy threaded fittings from forgotten mechanisms.","use":"Expedition chests; reinforced storage."},
@@ -109,7 +125,7 @@ seeds:{"category":"Farming material","description":"Small brown seeds gathered f
     "use": "Eat to restore 8 character hunger, 4 thirst and 3 health points. Bushes regrow after a short interval."
   }
 });
-export const ITEM_TIERS=Object.freeze(Object.fromEntries(Object.keys(ITEM_NAMES).map(id=>[id,['chest2','copper_ingot','iron_ingot','spring'].includes(id)?3:['nails','bolts','chain','hinge','rope','leather','copper_ore','iron_ore','smelter','plank','cut_stone','leather_strips','coal','woodbench','tanning_table','stone_table','chest','bedroll','water_pouch_full','cooked_meat'].includes(id)?2:1])));
+export const ITEM_TIERS=Object.freeze(Object.fromEntries(Object.keys(ITEM_NAMES).map(id=>[id,["chest2","copper_ingot","iron_ingot","spring","moonveil_scepter","frostglass_relic","moonshard"].includes(id)?3:["nails","bolts","chain","hinge","rope","leather","copper_ore","iron_ore","smelter","plank","cut_stone","leather_strips","coal","woodbench","tanning_table","stone_table","chest","bedroll","water_pouch_full","cooked_meat","ashen_oathblade","runebound_maul","ember_mark"].includes(id)?2:1])));
 export const itemTier=id=>ITEM_TIERS[id]||0;
 export function getItemLore(id){return Object.hasOwn(ITEM_LORE,id)?ITEM_LORE[id]:null;}
 export function renderItemIcon(element,id){

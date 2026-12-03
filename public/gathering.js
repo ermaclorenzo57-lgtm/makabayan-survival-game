@@ -1,4 +1,4 @@
-import {ATTACK_POWER,DEER_HEALTH} from './crafting-rules.js';
+import {ATTACK_POWER,DEER_HEALTH,isWeapon} from './crafting-rules.js';
 // Pure gathering logic shared by world interaction and tests.
 export function nearestRipeBerry(nodes,position,radius=1.45){
   let nearest=null,best=radius*radius;
@@ -32,9 +32,9 @@ export function harvestResource(nodes,position,inventory,radius=1.45,preferredSl
  if(!node)return {status:'out_of_range'};
  const rule=resourceRule(node);
  if(node.type==='deer'){
-  const held=inventory.snapshot()[preferredSlot],id=held?.id||'fist',power=ATTACK_POWER[id];if(!power)return {status:'wrong_equipment',node,rule};
+  const held=inventory.snapshot()[preferredSlot],id=held?.id||'fist',power=Object.hasOwn(ATTACK_POWER,id)?ATTACK_POWER[id]:0;if(!power)return {status:'wrong_equipment',node,rule};
   const hits=Math.min(DEER_HEALTH,(node.hits||0)+power),finished=hits>=DEER_HEALTH,count=node.quantity,rewards=finished?[{id:'raw_meat',name:'Raw Venison',count},{id:'animal_hide',name:'Rough Hide',count:1}]:null;
-  let tool=null;if(id==='spear'){tool=inventory.useTool(id,rewards,preferredSlot);if(tool.status!=='used')return {status:tool.status,node,rule};}else if(rewards&&!inventory.addItems(rewards))return {status:'full',node,rule};
+  let tool=null;if(isWeapon(id)){tool=inventory.useTool(id,rewards,preferredSlot);if(tool.status!=='used')return {status:tool.status,node,rule};}else if(rewards&&!inventory.addItems(rewards))return {status:'full',node,rule};
   node.hits=hits;if(!finished)return {status:'working',node,rule,hits,tool};node.ripe=false;node.quantity=0;return {status:'picked',node,rule,count,tool};
  }
  const hits=(node.hits||0)+1,finished=hits>=rule.hits,count=node.quantity;

@@ -18,6 +18,7 @@ import {createWoodlandArt} from './woodland-art.js';
 import {createCrowVisits,deerStep} from './wildlife.js';
 import {createNeeds,BERRY_REGROW_SECONDS} from './survival.js';
 import {craftQueue} from './craft-queue.js';
+import {isWeapon} from './crafting-rules.js';
 import {ITEM_NAMES,ITEM_ICONS} from './item-icons.js';
 import {worldTime,lightingAt} from './day-night.js';
 import {createGameAudio} from './game-audio.js';
@@ -874,12 +875,12 @@ function pickup(){
   const onContact=picked?()=>hideHarvested(node):null;
    const cue=({tree:'chop',boulder:'mine',iron_ore:'mine',copper_ore:'mine',fiber:'gather',berry_bush:'gather',resin:'pickup',loose_rock:'pickup',loose_log:'pickup',cloth:'pickup',cart:'pickup'})[node.type];const onCue=()=>{if(cue)gameAudio.play(cue);};
   const animations={fiber:['gather_berries',null],resin:['pickup_rock',null],iron_ore:['mine_boulder','pickaxe'],copper_ore:['mine_boulder','pickaxe'],tree:['chop_tree','axe'],boulder:['mine_boulder','pickaxe'],loose_rock:['pickup_rock',null],loose_log:['pickup_log','wood'],berry_bush:['gather_berries','berries']};
-  const entry=node.type==='deer'?[heldBefore==='spear'?'melee_attack':(alternateGesture=!alternateGesture)?'punch_left':'punch_right',null]:animations[node.type];let played=false;
+  const entry=node.type==='deer'?[isWeapon(heldBefore)?'melee_attack':(alternateGesture=!alternateGesture)?'punch_left':'punch_right',isWeapon(heldBefore)?heldBefore:null]:animations[node.type];let played=false;
   if(entry){const dx=node.x-player.position.x,dz=node.z-player.position.z;if(Math.hypot(dx,dz)>.05)player.rotation.y=Math.atan2(dx,dz);played=avatarAction(entry[0],entry[1],{onContact,onCue});}
   if(!played){if(onContact)onContact();onCue();}saveNow();
  }
  if(result.status==='full'||result.status==='missing_tool'||result.status==='wrong_equipment')setAuto(false);
- message((result.status==='full'?'Not enough inventory space':result.status==='missing_tool'?'Need '+(ITEM_NAMES[result.rule.tool]||result.rule.tool):result.status==='wrong_equipment'?'Equip suitable game equipment or use fist':result.status==='working'?result.rule.label+' '+result.hits+'/'+result.rule.hits:'+'+result.count+' '+result.rule.name+(result.node.type==='deer'?' + 1 Rough Hide':'')+(result.seedBonus?' + 1 Seeds':''))+(result.tool?.broken?' • '+ITEM_NAMES[result.rule.tool]+' broke':''));
+ message((result.status==='full'?'Not enough inventory space':result.status==='missing_tool'?'Need '+(ITEM_NAMES[result.rule.tool]||result.rule.tool):result.status==='wrong_equipment'?'Equip suitable game equipment or use fist':result.status==='working'?result.rule.label+' '+result.hits+'/'+result.rule.hits:'+'+result.count+' '+result.rule.name+(result.node.type==='deer'?' + 1 Rough Hide':'')+(result.seedBonus?' + 1 Seeds':''))+(result.tool?.broken?' • '+(ITEM_NAMES[result.rule.tool||heldBefore]||'Equipment')+' broke':''));
  updateGather();
 }
 function autoStep(dt){
@@ -1050,7 +1051,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.62';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.63';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
