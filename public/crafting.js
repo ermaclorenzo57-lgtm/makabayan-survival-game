@@ -1,7 +1,7 @@
 import {inventory} from './inventory.js';
 import {devSettings} from './dev-settings.js';
 import {ITEM_NAMES,renderItemIcon,getItemLore} from './item-icons.js';
-import {RECIPES,toolMax,WATER_CAPACITY,CHEST_CAPACITY,CHEST2_CAPACITY,CRAFT_SECONDS,isWeapon,ATTACK_POWER} from './crafting-rules.js';
+import {RECIPES,toolMax,WATER_CAPACITY,CHEST_CAPACITY,CHEST2_CAPACITY,CRAFT_SECONDS,isWeapon,ATTACK_POWER,COMPONENT_BY_ID} from './crafting-rules.js';
 import {craftQueue} from './craft-queue.js';
 function mountCrafting(){
  const panel=document.getElementById('craft-panel'),toggle=document.getElementById('craft-toggle'),close=document.getElementById('craft-close'),list=document.getElementById('craft-recipes'),status=document.getElementById('craft-status');
@@ -14,7 +14,7 @@ function mountCrafting(){
   const card=document.createElement('article');card.className='recipe-card';
   const icon=document.createElement('div');icon.className='recipe-icon';renderItemIcon(icon,recipe.id);
   const heading=document.createElement('h3');heading.textContent=ITEM_NAMES[recipe.id];
-  const durability=document.createElement('p');durability.className='recipe-meta';durability.textContent=isWeapon(recipe.id)?'Game power: '+ATTACK_POWER[recipe.id]+' • Durability: '+toolMax(recipe.id):recipe.id==='rope'?'Refined material • woven from fiber':recipe.id==='smelter'?'Refines ore into ingots':recipe.id==='bedroll'?'Rest furniture • place on floor or dry ground':recipe.id==='stone_table'?'Refines Rock into Cut Stone':recipe.id==='water_pouch'?'Empty container • fill at woodland spring':recipe.id==='campfire'?'Cook venison or make charcoal':recipe.id==='tanning_table'?'Refine hide into leather strips':recipe.id==='woodbench'?'Processes Wood into Planks • place on floor':recipe.id==='chest2'?'Storage: '+CHEST2_CAPACITY+' slots • reinforced storage':recipe.id==='chest'?'Storage: '+CHEST_CAPACITY+' slots • place in Build Mode':recipe.id==='watering_can'?'Capacity: '+WATER_CAPACITY+' tiles • craft empty':'Durability: '+toolMax(recipe.id)+' / '+toolMax(recipe.id);
+  const durability=document.createElement('p');durability.className='recipe-meta';durability.textContent=Object.hasOwn(COMPONENT_BY_ID,recipe.id)?'Artisan component • used in advanced recipes':isWeapon(recipe.id)?'Game power: '+ATTACK_POWER[recipe.id]+' • Durability: '+toolMax(recipe.id):recipe.id==='rope'?'Refined material • woven from fiber':recipe.id==='smelter'?'Refines ore into ingots':recipe.id==='bedroll'?'Rest furniture • place on floor or dry ground':recipe.id==='stone_table'?'Refines Rock into Cut Stone':recipe.id==='water_pouch'?'Empty container • fill at woodland spring':recipe.id==='campfire'?'Cook venison or make charcoal':recipe.id==='tanning_table'?'Refine hide into leather strips':recipe.id==='woodbench'?'Processes Wood into Planks • place on floor':recipe.id==='chest2'?'Storage: '+CHEST2_CAPACITY+' slots • reinforced storage':recipe.id==='chest'?'Storage: '+CHEST_CAPACITY+' slots • place in Build Mode':recipe.id==='watering_can'?'Capacity: '+WATER_CAPACITY+' tiles • craft empty':'Durability: '+toolMax(recipe.id)+' / '+toolMax(recipe.id);
   const lore=document.createElement('p');lore.className='recipe-lore';lore.textContent=getItemLore(recipe.id).description;
   const ingredients=document.createElement('div');ingredients.className='recipe-ingredients';
   const requirements=Object.entries(recipe.ingredients).map(([id,count])=>{
