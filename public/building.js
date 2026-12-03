@@ -3,13 +3,13 @@ import {createInventory} from './inventory.js';
 import {chestCapacity} from './crafting-rules.js';
 import {createWoodbench} from './woodbench.js';
 import {createStation,isStation} from './stations.js';
-export const BUILD_RECIPES=Object.freeze({floor:{wood:2},wall:{wood:2},door:{wood:3},window:{wood:2,rock:1},chest:{chest:1},chest2:{chest2:1},woodbench:{woodbench:1},campfire:{campfire:1},tanning_table:{tanning_table:1},stone_table:{stone_table:1}});
+export const BUILD_RECIPES=Object.freeze({floor:{wood:2},wall:{wood:2},door:{wood:3},window:{wood:2,rock:1},chest:{chest:1},chest2:{chest2:1},woodbench:{woodbench:1},campfire:{campfire:1},tanning_table:{tanning_table:1},stone_table:{stone_table:1},bedroll:{bedroll:1}});
 export function edgeAt(t,side){const s=((side%4)+4)%4,axis=s%2===0?'x':'z',x=t.x+(s===1?1:0),z=t.z+(s===2?1:0);return {x,z,axis,key:axis+':'+x+','+z};}
 export function edgeDistance(x,z,e){const a=e.axis==='x'?x-e.x:z-e.z,b=e.axis==='x'?z-e.z:x-e.x;return Math.hypot(a-Math.max(0,Math.min(1,a)),b);}
 export const isFurniture=type=>['chest','chest2','woodbench'].includes(type)||isStation(type);
 export const groundSupported=type=>isStation(type);
 export const furnitureRotation=n=>Number.isInteger(n)?((n%4)+4)%4:0;
-export function furnitureFootprint(type,rotation){const dims=type==='campfire'?[.36,.36]:type==='woodbench'||type==='tanning_table'||type==='stone_table'?[.45,.28]:[.39,.24];return furnitureRotation(rotation)%2?[dims[1],dims[0]]:dims;}
+export function furnitureFootprint(type,rotation){const dims=type==='bedroll'?[.31,.48]:type==='campfire'?[.36,.36]:type==='woodbench'||type==='tanning_table'||type==='stone_table'?[.45,.28]:[.39,.24];return furnitureRotation(rotation)%2?[dims[1],dims[0]]:dims;}
 function furnitureHits(type,rotation,t,x,z,r){const [hx,hz]=furnitureFootprint(type,rotation);return Math.hypot(Math.max(0,Math.abs(x-t.x-.5)-hx),Math.max(0,Math.abs(z-t.z-.5)-hz))<r;}
 export function createBuilding(){
  const floors=new Map(),edges=new Map(),chests=new Map(),benches=new Map();
@@ -42,7 +42,8 @@ export function createBuilding(){
    return {piece:p,oldKey};
   },
   destroy(key){const error=destroyError(key);if(error)return {error};const p=pieceAt(key);if(p.processor)benches.delete(tileAt(p.x,p.z).key);else if(p.type==='chest')chests.delete(tileAt(p.x,p.z).key);else (p.type==='floor'?floors:edges).delete(key);return {piece:p};},
-  nearBench(p,r=1.35){let best=null,d=r;for(const c of benches.values()){const n=Math.hypot(c.x+.5-p.x,c.z+.5-p.z);if(n<d){d=n;best=c;}}return best;},
+  nearRest(p,r=1.35){let best=null,d=r;for(const c of benches.values()){if(c.type!=='bedroll')continue;const n=Math.hypot(c.x+.5-p.x,c.z+.5-p.z);if(n<d){d=n;best=c;}}return best;},
+  nearBench(p,r=1.35){let best=null,d=r;for(const c of benches.values()){if(c.type==='bedroll')continue;const n=Math.hypot(c.x+.5-p.x,c.z+.5-p.z);if(n<d){d=n;best=c;}}return best;},
   nearChest(p,r=1.35){let best=null,d=r;for(const c of chests.values()){const n=Math.hypot(c.x+.5-p.x,c.z+.5-p.z);if(n<d){d=n;best=c;}}return best;},
   place(type,t,side,clear,player,inventory,free=false){
   const error=validate(type,t,side,clear,player);if(error)return {error};if(!free&&!inventory.spend(BUILD_RECIPES[type]))return {error:'Not enough materials'};return {piece:seed(type,t,side)};

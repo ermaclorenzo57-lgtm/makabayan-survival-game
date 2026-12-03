@@ -32,6 +32,7 @@ export function createAvatarController(model,clips,props){
  return {trigger,cancel,get busy(){return remaining>0;},get name(){return name;},
  update(dt,speed,held,exhausted,crafting=false,motion={}){
   if(!Number.isFinite(dt)||dt<=0)return;
+  if(motion.rest&& !motion.defeated){const clip=motion.rest==='sleep'?'sleep':motion.rest==='wake'?'wake_up':'sit';if(name!==clip){cancel();if(!play(clip,clip!=='sleep'))play('idle');}show(null);lastHeld=held||null;mixer.update(dt);tickFades(dt);return;}
   if(motion.defeated){if(name!=='defeat'){cancel();if(!play('defeat',true))play('idle');}show(null);lastHeld=held||null;mixer.update(dt);tickFades(dt);return;}
   held=held||null;const changed=lastHeld!==undefined&&held!==lastHeld,previous=lastHeld;lastHeld=held;
   const moving=speed>.12,turning=Boolean(motion.turn),movement=motionClip({...motion,speed});

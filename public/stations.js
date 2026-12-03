@@ -1,5 +1,5 @@
 import {ITEM_NAMES} from './item-icons.js';
-export const STATION_RECIPES=Object.freeze({campfire:{cooked_meat:{cost:{raw_meat:1,wood:1},seconds:15},coal:{cost:{wood:1},seconds:12}},tanning_table:{leather_strips:{cost:{animal_hide:1},seconds:20}},stone_table:{cut_stone:{cost:{rock:2},seconds:12}}});
+export const STATION_RECIPES=Object.freeze({bedroll:{},campfire:{cooked_meat:{cost:{raw_meat:1,wood:1},seconds:15},coal:{cost:{wood:1},seconds:12}},tanning_table:{leather_strips:{cost:{animal_hide:1},seconds:20}},stone_table:{cut_stone:{cost:{rock:2},seconds:12}}});
 export const isStation=type=>Object.hasOwn(STATION_RECIPES,type);
 export function validStationState(type,s){const recipes=STATION_RECIPES[type];return !!recipes&&!!s&&(s.job===null||(Object.hasOwn(recipes,s.job?.id)&&Number.isFinite(s.job.finishAt)&&s.job.finishAt>=0&&s.job.finishAt<=8.64e15))&&(s.output===null||Object.hasOwn(recipes,s.output))&&!(s.job&&s.output);}
 export function createStation(type,now=()=>Date.now()){

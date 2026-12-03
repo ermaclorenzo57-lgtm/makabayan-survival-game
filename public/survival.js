@@ -8,7 +8,7 @@ export function createNeeds(saved){
  let state=validNeeds(saved)?{hunger:saved.hunger,thirst:saved.thirst,elapsed:saved.elapsed,health:saved.health??100}:{hunger:100,thirst:100,health:100,elapsed:0};
  const clamp=v=>Math.max(0,Math.min(100,v));
  const snapshot=()=>({...state});
- function advance(dt){if(!Number.isFinite(dt)||dt<=0)return;const delta=Math.min(.1,dt);state.elapsed+=delta;if(state.health<=0)return;for(const k of ['hunger','thirst'])state[k]=clamp(state[k]-NEED_RATES[k]*delta);if(state.hunger<=0||state.thirst<=0)state.health=clamp(state.health-HEALTH_BALANCE.depletionPerSecond*delta);else if(state.hunger>=HEALTH_BALANCE.regenThreshold&&state.thirst>=HEALTH_BALANCE.regenThreshold)state.health=clamp(state.health+HEALTH_BALANCE.regenerationPerSecond*delta);}
+ function advance(dt,rest=null){if(!Number.isFinite(dt)||dt<=0)return;const delta=Math.min(.1,dt);state.elapsed+=delta;if(state.health<=0)return;for(const k of ['hunger','thirst'])state[k]=clamp(state[k]-NEED_RATES[k]*delta);if(state.hunger<=0||state.thirst<=0)state.health=clamp(state.health-HEALTH_BALANCE.depletionPerSecond*delta);else if(state.hunger>=HEALTH_BALANCE.regenThreshold&&state.thirst>=HEALTH_BALANCE.regenThreshold)state.health=clamp(state.health+(rest==='sleep'?2:rest==='sit'?.8:HEALTH_BALANCE.regenerationPerSecond)*delta);}
  function use(bag,index){
   if(state.health<=0)return 'Recover first';
   const item=bag.snapshot()[index];if(!item)return 'Select a consumable';

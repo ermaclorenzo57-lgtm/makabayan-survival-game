@@ -16,5 +16,18 @@ export function createWoodlandArt(){
  function hearth(){const p=new T.Group();for(let i=0;i<9;i++){const a=i*Math.PI*2/9;lump(p,rock,Math.cos(a)*.29,.07,Math.sin(a)*.29,.13,.10,.13,0,a);}for(let i=0;i<4;i++)box(p,coal,0,.08,0,.42,.07,.08,0,i*.84);for(let i=0;i<4;i++)lump(p,ember,Math.sin(i*2)*.13,.11,Math.cos(i*2)*.13,.075,.04,.075);return p;}
  function tanning(){const p=new T.Group();for(const x of [-.37,.37]){box(p,darkWood,x,.43,0,.075,.86,.075);box(p,bark,x,.045,0,.14,.09,.51);}for(const y of [.22,.81])box(p,bark,0,y,0,.84,.075,.085);const shape=new T.Shape();shape.moveTo(-.29,.69);shape.lineTo(-.15,.73);shape.lineTo(.12,.71);shape.lineTo(.29,.68);shape.lineTo(.22,.51);shape.lineTo(.29,.35);shape.lineTo(.10,.27);shape.lineTo(-.1,.30);shape.lineTo(-.27,.34);shape.lineTo(-.20,.51);shape.closePath();const skin=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshStandardMaterial({color:0xa17b52,side:T.DoubleSide,roughness:1}));skin.castShadow=true;p.add(skin);for(const x of [-.24,.24])for(const y of [.34,.68])limb(p,cloth,[x,y,0],[Math.sign(x)*.37,y+.04,0],.012);return p;}
  function masonry(){const p=new T.Group();for(const x of [-.34,.34]){for(const z of [-.18,.18]){box(p,darkWood,x,.22,z,.13,.44,.13);lump(p,rock,x,.045,z,.11,.065,.10);}box(p,bark,x,.14,0,.11,.10,.48);}for(const z of [-.18,.18])box(p,bark,0,.19,z,.81,.085,.085);for(let j=0;j<4;j++)box(p,j%2?bark:darkWood,0,.46,-.18+j*.12,.88,.10,.115);box(p,rock,-.12,.55,.01,.43,.09,.35,0,.02);for(let j=0;j<3;j++){box(p,rock,.23,.55+j*.075,-.10,.24,.07,.18,0,j*.035);lump(p,rock,-.24+j*.1,.53,.19,.05,.035,.04);}return p;}
- return {pump,cart,bundle,deer,crow,hearth,tanning,masonry};
+ // Original low-profile linen bedroll, stitched edging and rolled cushion.
+ function bedroll(){
+  const p=new T.Group(),linen=new T.MeshStandardMaterial({color:0x817c60,roughness:1}),trim=new T.MeshStandardMaterial({color:0x4e5040,roughness:1}),thread=new T.MeshStandardMaterial({color:0xb5a47a,roughness:1});
+  box(p,hide,0,.018,0,.62,.036,.98);
+  lump(p,linen,0,.045,.015,.30,.038,.46);
+  box(p,trim,0,.043,0,.52,.034,.91);
+  lump(p,linen,0,.055,.03,.258,.03,.40);
+  for(const x of [-.272,.272])for(let z=-.42;z<=.43;z+=.075)box(p,thread,x,.071,z,.022,.008,.035,0,0,.05);
+  for(const z of [-.43,.43])for(let x=-.22;x<=.23;x+=.074)box(p,thread,x,.073,z,.037,.008,.018);
+  mesh(p,cylGeo,cloth,0,.085,.365,.13,.49,.13,0,0,Math.PI/2);
+  for(const x of [-.19,.19])box(p,trim,x,.113,.365,.034,.019,.19);
+  return p;
+ }
+ return {pump,cart,bundle,deer,crow,hearth,tanning,masonry,bedroll};
 }

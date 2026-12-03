@@ -19,13 +19,14 @@ export const ITEM_ICONS=Object.freeze({
   "tanning_table": "./assets/items/tanning_table.svg",
   "leather_strips": "./assets/items/leather_strips.svg",
   "stone_table": "./assets/items/stone_table.svg",
+  "bedroll": "./assets/items/bedroll.svg",
   "cut_stone": "./assets/items/cut_stone.svg",
   "spear": "./assets/items/spear.svg",
   "wood": "./assets/items/wood.svg",
   "rock": "./assets/items/rock.svg",
   "berries": "./assets/items/berries.svg"
 });
-export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",water_pouch_full:"Filled Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",cut_stone:"Cut Stone",spear:"Thornwood Spear",wood:'Wood',rock:'Rock',berries:'Berries'});
+export const ITEM_NAMES=Object.freeze({axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",water_pouch_full:"Filled Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",bedroll:"Wanderer's Bedroll",cut_stone:"Cut Stone",spear:"Thornwood Spear",wood:'Wood',rock:'Rock',berries:'Berries'});
 // Original in-world lore; descriptive flavor is separate from implemented mechanics.
 export const ITEM_LORE=Object.freeze({
   "axe": {
@@ -54,6 +55,7 @@ export const ITEM_LORE=Object.freeze({
   "animal_hide": {"category":"Material","description":"A rough hide from the woodland deer.","use":"Process at the Tanner's Workbench."},
   "tanning_table": {"category":"Workstation","description":"A weathered timber frame once used by the village leatherworkers.","use":"Place on clear dry ground or a floor. Processes Rough Hide into Leather Strips."},
   "leather_strips": {"category":"Refined material","description":"Narrow strips of dark leather, saved for the tools and garments of a new settlement.","use":"Produced at the Tanner's Workbench; reserved for future recipes."},
+  "bedroll":{"category":"Rest furniture","description":"A stitched, weathered linen mat with a rolled headrest and woven edging.","use":"Place on dry ground or a floor. Interact to sleep and replenish character health when supplies are sufficient."},
   "stone_table": {"category":"Workstation","description":"A sturdy bench bearing pale chips from the ruins of an old settlement.","use":"Place on suitable dry ground or a floor. Refines Rock into Cut Stone."},
   "cut_stone": {"category":"Refined material","description":"A squared block of ancient gray stone, ready for a stronger settlement.","use":"Produced at the Mason's Table; reserved for future building tiers."},
   "spear": {"category":"Starter equipment","description":"A simple piece of woodland equipment carried by those who venture beyond the hearth.","use":"Equip for fictional woodland encounters. Has individual durability."},
