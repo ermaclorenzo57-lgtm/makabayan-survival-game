@@ -1,3 +1,4 @@
+import {gameModalOpen,shortcutBlocked} from './input-guards.js';
 import {ITEM_NAMES,renderItemIcon,getItemLore,itemTier} from './item-icons.js';
 import {toolMax,RECIPES,WATER_CAPACITY,isWeapon,ATTACK_POWER} from './crafting-rules.js';
 import {createQuickSlots} from './quick-slots.js';
@@ -145,7 +146,7 @@ function mountInventory(inventory){
   document.addEventListener('quick-slots-change',render);
   for(const b of document.querySelectorAll('[data-assign-quick]'))b.addEventListener('click',()=>{if(quickSlots.assign(Number(b.dataset.assignQuick),selected,slots)){if(heldIndex===selected){returnPocket=-1;setHeld(-1);}else{renderQuick();document.dispatchEvent(new Event('quick-slots-change'));}}});
   function open(){
-    if(panel.open||document.getElementById('craft-panel')?.open||(document.getElementById('chest-panel')?.open||(document.getElementById('bench-panel')?.open||document.getElementById('station-panel')?.open)))return;
+    if(panel.open||gameModalOpen(document,'bag-panel'))return;
     selected=-1;render();panel.showModal();button.setAttribute('aria-expanded','true');
     document.dispatchEvent(new Event('inventory-open'));
   }
@@ -159,8 +160,8 @@ function mountInventory(inventory){
     if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)shut();
   });
   document.addEventListener('keydown',event=>{
-    if(event.repeat||event.ctrlKey||event.altKey||event.metaKey||event.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName||''))return;
-    if(event.key.toLowerCase()==='b'&&!document.getElementById('craft-panel')?.open&&!(document.getElementById('chest-panel')?.open||(document.getElementById('bench-panel')?.open||document.getElementById('station-panel')?.open))){event.preventDefault();panel.open?shut():open();}
+    if(event.repeat||shortcutBlocked(event,document,'bag-panel'))return;
+    if(event.key.toLowerCase()==='b'){event.preventDefault();panel.open?shut():open();}
     else if(event.key==='Escape'&&panel.open){event.preventDefault();shut();}
   });
 }
@@ -229,5 +230,5 @@ if(typeof document!=='undefined'){
  inventory.subscribe((slots,remap)=>{if(remap){if(heldIndex>=0)heldIndex=remap[heldIndex]??-1;quickSlots.remap(remap,slots,heldIndex);}renderHeld(slots);renderQuick(slots);});mountInventory(inventory);setHeld(-1);
  document.getElementById('held-item').addEventListener('click',()=>heldIndex>=0?holdSlot(-1):document.getElementById('bag-toggle').click());
  for(const b of document.querySelectorAll('[data-quick]'))b.addEventListener('click',()=>activateQuick(Number(b.dataset.quick)));
- document.addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName||'')||document.getElementById('bag-panel')?.open||document.getElementById('craft-panel')?.open||(document.getElementById('chest-panel')?.open||(document.getElementById('bench-panel')?.open||document.getElementById('station-panel')?.open)))return;if(/^[1-3]$/.test(e.key)){e.preventDefault();activateQuick(Number(e.key)-1);}else if(e.key==='0'){e.preventDefault();holdSlot(-1);}});
+ document.addEventListener('keydown',e=>{if(e.repeat||shortcutBlocked(e,document))return;if(/^[1-3]$/.test(e.key)){e.preventDefault();activateQuick(Number(e.key)-1);}else if(e.key==='0'){e.preventDefault();holdSlot(-1);}});
 }

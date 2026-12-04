@@ -1,3 +1,4 @@
+import {gameModalOpen,shortcutBlocked} from './input-guards.js';
 import {inventory} from './inventory.js';
 import {materialCount} from './wood-types.js';
 import {devSettings} from './dev-settings.js';
@@ -41,10 +42,10 @@ function mountCrafting(){
  function updateProgress(){const job=craftQueue.snapshot();progress.hidden=!job;hud.hidden=!job;if(!job)return;const remaining=Math.max(0,job.finishAt-Date.now()),duration=job.finishAt-job.startedAt;bar.value=Math.max(0,Math.min(1,1-remaining/duration));label.textContent=ITEM_NAMES[job.id]+' • '+(remaining?Math.ceil(remaining/1000)+'s remaining':'Finished — free backpack space');hud.textContent='Crafting: '+label.textContent;}
  inventory.subscribe(refresh);document.addEventListener('dev-settings-change',()=>refresh());craftQueue.subscribe(()=>{refresh();updateProgress();});
  document.addEventListener('craft-tick',e=>{if(e.detail&&e.detail!=='full'){status.textContent=ITEM_NAMES[e.detail]+' crafted.';refresh();}updateProgress();});
- function open(){if(panel.open||document.getElementById('bag-panel')?.open||(document.getElementById('chest-panel')?.open||(document.getElementById('bench-panel')?.open||document.getElementById('station-panel')?.open)))return;status.textContent='';panel.showModal();toggle.setAttribute('aria-expanded','true');document.dispatchEvent(new Event('crafting-open'));}
+ function open(){if(panel.open||gameModalOpen(document,'craft-panel'))return;status.textContent='';panel.showModal();toggle.setAttribute('aria-expanded','true');document.dispatchEvent(new Event('crafting-open'));}
  function shut(){if(panel.open)panel.close();}
  toggle.addEventListener('click',open);close.addEventListener('click',shut);
  panel.addEventListener('close',()=>{toggle.setAttribute('aria-expanded','false');toggle.focus();});
- document.addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key.toLowerCase()==='c'&&!document.getElementById('bag-panel')?.open){e.preventDefault();panel.open?shut():open();}});
+ document.addEventListener('keydown',e=>{if(e.repeat||shortcutBlocked(e,document,'craft-panel'))return;if(e.key.toLowerCase()==='c'){e.preventDefault();panel.open?shut():open();}});
 }
 if(typeof document!=='undefined')mountCrafting();

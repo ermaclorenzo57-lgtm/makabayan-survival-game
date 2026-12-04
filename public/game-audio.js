@@ -1,10 +1,10 @@
 // Original synthesized game audio. No downloaded samples, music, or gameplay state.
 export function createGameAudio(env=globalThis){
- let ctx=null,master=null,noise=null,ambience=null,enabled=true,stepDistance=0,hidden=false;
+ let ctx=null,master=null,noise=null,ambience=null,enabled=true,stepDistance=0,hidden=false,unlocked=false;
  const key='makabayan-survival:audio-enabled';
  try{enabled=env.localStorage?.getItem(key)!=='0';}catch{}
  function init(){
-  if(!enabled||hidden)return false;
+  if(!unlocked||!enabled||hidden)return false;
   try{if(!ctx){const Audio=env.AudioContext||env.webkitAudioContext;if(!Audio)return false;ctx=new Audio();master=ctx.createGain();master.gain.value=.28;master.connect(ctx.destination);
     noise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*2),ctx.sampleRate);const data=noise.getChannelData(0);let state=7631;for(let i=0;i<data.length;i++){state=(Math.imul(state,1664525)+1013904223)>>>0;data[i]=state/2147483648-1;}
    }if(ctx.state==='suspended')ctx.resume().catch(()=>{});return ctx.state==='running';}catch{return false;}
@@ -35,6 +35,6 @@ export function createGameAudio(env=globalThis){
    default:return false;
   }return true;
  }catch{return false;}}
- return {get enabled(){return enabled;},unlock(){if(init())wind();},setEnabled(v){enabled=Boolean(v);try{env.localStorage?.setItem(key,enabled?'1':'0');}catch{}if(!enabled){stopWind();if(ctx)ctx.suspend().catch(()=>{});}else if(init())wind();},setHidden(v){hidden=Boolean(v);stepDistance=0;if(hidden){stopWind();if(ctx)ctx.suspend().catch(()=>{});}else if(init())wind();},
+ return {get enabled(){return enabled;},unlock(){unlocked=true;if(init())wind();},setEnabled(v){enabled=Boolean(v);stepDistance=0;try{env.localStorage?.setItem(key,enabled?'1':'0');}catch{}if(!enabled){stopWind();if(ctx)ctx.suspend().catch(()=>{});}else if(init())wind();},setHidden(v){hidden=Boolean(v);stepDistance=0;if(hidden){stopWind();if(ctx)ctx.suspend().catch(()=>{});}else if(init())wind();},
  update(distance,mode='run',active=true){if(!enabled||hidden||!ctx||ctx.state!=='running')return;wind();if(!active||!Number.isFinite(distance)||distance<=.001){stepDistance=0;return;}stepDistance+=Math.min(distance,.3);const stride=mode==='crouch'?.42:mode==='walk'?.55:.88;if(stepDistance>=stride){stepDistance%=stride;play('step');}},play};
 }

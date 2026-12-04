@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {PROP_EVENTS,propAt} from './avatar-events.js';
+import {PROP_EVENTS,propAt,visualPropId,isHeldResource} from './avatar-events.js';
 import {motionClip,clipRate} from './locomotion.js';
 // Visual state only: inventory, world actions and saves remain authoritative.
 export function createAvatarController(model,clips,props){
@@ -14,7 +14,7 @@ export function createAvatarController(model,clips,props){
   action.fadeIn(.12).play();active=action;name=next;once=oneShot;return true;
  }
  function show(id){
-  const source=props[id]||null;
+  const source=props[visualPropId(id)]||null;
   // Compare the loaded source, not just the requested ID, so asynchronous arrivals attach.
   if(shownSource===source)return;
   if(prop&&grip)grip.remove(prop);shownSource=source;prop=null;
@@ -40,7 +40,7 @@ export function createAvatarController(model,clips,props){
   if(!moving&&!turning&&!crafting&&changed&&!remaining)trigger(held?(previous?'switch_item':'equip'):'unequip',held,{previous});
   if(remaining>0){show(propAt(shot.clip,shot.time,shot.item,shot.previous));}
   else{
-   const next=(moving||turning)?movement||'idle':crafting?'craft':movement|| (motion.preview==='unarmed_idle'||motion.preview==='defend_idle'?motion.preview:exhausted?'exhausted_idle':held==='axe'?'hold_hatchet':held==='pickaxe'?'hold_pickaxe':['wood','berries'].includes(held)?'hold_resource':'idle');
+   const next=(moving||turning)?movement||'idle':crafting?'craft':movement|| (motion.preview==='unarmed_idle'||motion.preview==='defend_idle'?motion.preview:exhausted?'exhausted_idle':held==='axe'?'hold_hatchet':held==='pickaxe'?'hold_pickaxe':isHeldResource(held)?'hold_resource':'idle');
    if(!play(next))play('idle');
    if(active)active.setEffectiveTimeScale(moving?clipRate(name,speed):1);
    show(!moving&&(crafting||motion.preview)?null:held);

@@ -1,3 +1,4 @@
+import {gameModalOpen,shortcutBlocked} from './input-guards.js';
 import * as T from 'three';
 import {ATLAS_ZONES,canTravelAtlas,atlasVisible,mountWorldAtlas} from './world-atlas.js';
 import {createAvatarController} from './avatar-controller.js';
@@ -457,9 +458,9 @@ function syncMovement(){movementButtons.walk.setAttribute('aria-pressed',String(
 function toggleMovement(mode){if(buildMode||modalOpen())return;setAuto(false);if(mode==='lock')facingLocked=!facingLocked;else movementMode=movementMode===mode?'run':mode;syncMovement();}
 for(const [mode,button] of Object.entries(movementButtons))button.addEventListener('click',()=>toggleMovement(mode));
 syncMovement();
-const modalOpen=()=>Boolean(document.getElementById('travel-panel')?.open||document.getElementById('bag-panel')?.open||document.getElementById('craft-panel')?.open||document.getElementById('chest-panel')?.open||document.getElementById('bench-panel')?.open||document.getElementById('station-panel')?.open||document.getElementById('caravan-panel')?.open);
+const modalOpen=()=>gameModalOpen(document);
 const allowed=['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','q','r'];
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(allowed.includes(k)&&!modalOpen()&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(!['q','r'].includes(k)||!buildMode)){e.preventDefault();keys.add(k)}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(allowed.includes(k)&&!shortcutBlocked(e,document)&&(!['q','r'].includes(k)||!buildMode)){e.preventDefault();keys.add(k)}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
 document.addEventListener('inventory-open',()=>keys.clear());document.addEventListener('crafting-open',()=>keys.clear());
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(!modalOpen()&&(!['q','r'].includes(k)||!buildMode))keys.add(k)});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>keys.delete(k))});
 function openAt(x,z,ignoreDoorKey=null){return Math.abs(x)<=HALF-PLAYER_RADIUS&&Math.abs(z)<=HALF-PLAYER_RADIUS&&height(x,z)>WATER+.13&&!colliders.some(c=>(!c.node||c.node.ripe)&&(x-c.x)**2+(z-c.z)**2<(c.r+PLAYER_RADIUS)**2)&&!building.blocked(x,z,PLAYER_RADIUS,ignoreDoorKey)&&!doorTransitionBlocked(x,z)&&!caravanBlocked(x,z,PLAYER_RADIUS)}
@@ -959,7 +960,7 @@ function autoStep(dt){
  const angle=Math.atan2(dx,dz);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*15);
 }
 gatherButton.addEventListener('click',()=>{setAuto(false);pickup();});
-addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||modalOpen())return;if(e.key.toLowerCase()==='v'){e.preventDefault();toggleBuild(!buildMode);return;}if(buildMode){if(e.key==='Escape'){if(moveKey){cancelFurnitureMove();buildTarget=null;refreshBuild();}else toggleBuild(false);}else if(e.key.toLowerCase()==='r'){rotateBuild();}else if(e.key==='Enter'){e.preventDefault();placeBuild();}return;}if(e.key.toLowerCase()==='z'){e.preventDefault();startRest(building.nearRest(player.position));return;}if(['l','x','f'].includes(e.key.toLowerCase())){e.preventDefault();toggleMovement({l:'walk',x:'crouch',f:'lock'}[e.key.toLowerCase()]);return;}if(e.key.toLowerCase()==='e'){e.preventDefault();setAuto(false);pickup();}if(e.key.toLowerCase()==='g'){e.preventDefault();keys.clear();setAuto(!auto);}});
+addEventListener('keydown',e=>{if(e.repeat||shortcutBlocked(e,document))return;if(e.key.toLowerCase()==='v'){e.preventDefault();toggleBuild(!buildMode);return;}if(buildMode){if(e.key==='Escape'){if(moveKey){cancelFurnitureMove();buildTarget=null;refreshBuild();}else toggleBuild(false);}else if(e.key.toLowerCase()==='r'){rotateBuild();}else if(e.key==='Enter'){e.preventDefault();placeBuild();}return;}if(e.key.toLowerCase()==='z'){e.preventDefault();startRest(building.nearRest(player.position));return;}if(['l','x','f'].includes(e.key.toLowerCase())){e.preventDefault();toggleMovement({l:'walk',x:'crouch',f:'lock'}[e.key.toLowerCase()]);return;}if(e.key.toLowerCase()==='e'){e.preventDefault();setAuto(false);pickup();}if(e.key.toLowerCase()==='g'){e.preventDefault();keys.clear();setAuto(!auto);}});
 const cartPanel=document.getElementById('caravan-panel');
 function cartTransaction(action){const before=inventory.snapshot(),eq=equipmentSnapshot(),deposited={...caravanProject.deposited},completed=caravanProject.completed;const result=action();if(!result)return result;if(saveNow())return result;caravanProject.deposited=deposited;caravanProject.completed=completed;inventory.restore(before);restoreEquipment(eq);return false;}
 const cartUI=mountCartUI({state:caravanProject,bag:inventory,canUse:()=>cartPanel.open&&nearCart()&&!needs.defeated(),transaction:cartTransaction,onComplete:()=>{syncCartModel();gameAudio.play('build');},canSalvage:()=>!!caravan?.ripe,salvage:()=>{if(!nearCart()||!caravan.ripe)return 'No salvage remaining.';const before=inventory.snapshot(),eq=equipmentSnapshot(),old={ripe:caravan.ripe,quantity:caravan.quantity,hits:caravan.hits};const result=harvestResource([caravan],player.position,inventory,1.45,getHeldSlot());if(result.status!=='picked')return 'Not enough backpack space.';if(!saveNow()){Object.assign(caravan,old);inventory.restore(before);restoreEquipment(eq);return 'Save unavailable. Salvage cancelled.';}gameAudio.play('pickup');return 'Recovered '+result.count+' Tattered Linen.';}});
@@ -1004,7 +1005,7 @@ function saveNow(){
 let savePending=false;
 function scheduleSave(){if(!saveReady||savePending)return;savePending=true;queueMicrotask(()=>{savePending=false;saveNow();});}
 inventory.subscribe(scheduleSave);craftQueue.subscribe(scheduleSave);document.addEventListener('held-item-change',scheduleSave);document.addEventListener('quick-slots-change',scheduleSave);
-window.addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveNow();});
+window.addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{clock.getDelta();keys.clear();if(document.hidden){setAuto(false);saveNow();}});
 const testPanel=document.getElementById('test-panel'),testToggle=document.getElementById('test-toggle');
 testToggle.addEventListener('click',()=>{testPanel.hidden=!testPanel.hidden;testToggle.setAttribute('aria-expanded',String(!testPanel.hidden));});
 document.getElementById('test-close').addEventListener('click',()=>{testPanel.hidden=true;previewPose=null;testToggle.setAttribute('aria-expanded','false');});
@@ -1122,13 +1123,13 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.80';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.0';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
 syncGraphics();updateCrafting();
 updateTimeHUD(worldTime(worldSeconds));updateLighting(worldTime(worldSeconds));
-function frame(now=performance.now()){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),oldX=player.position.x,oldZ=player.position.z;const right=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
+function frame(now=performance.now()){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(document.hidden){renderBudget.plan({now,quality:graphicsQuality,hidden:true});return;}const oldX=player.position.x,oldZ=player.position.z;const right=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
  tickDoors(dt);updateAutomaticDoors(dt);
  let turn=0;
  dir.set(right-forward,0,-right-forward);

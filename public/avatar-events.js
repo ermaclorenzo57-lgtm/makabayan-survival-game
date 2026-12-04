@@ -1,3 +1,4 @@
+import {isWood} from './wood-types.js';
 // Exact visual event seconds extracted from animation.extras.events in
 // makabayan_character_v1.0.glb (Git blob 51613fb519b6bc8bb18390a346e1d385b70de2ce).
 // No inferred combat events or gameplay transaction timings.
@@ -22,3 +23,7 @@ export function propAt(clip,time,item,previous){
  if(e.detach!==undefined)return time<e.detach?item:null;
  return item;
 }
+
+// All species currently share the authored generic held-log prop. Inventory IDs never change.
+export const visualPropId=id=>isWood(id)?'wood':id;
+export const isHeldResource=id=>isWood(id)||id==='berries';
