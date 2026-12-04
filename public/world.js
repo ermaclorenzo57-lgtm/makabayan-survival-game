@@ -1,3 +1,4 @@
+import {canPlayAttack,playEquippedAttack} from './attack-control.js';
 import {createSwordPreviewProps,isSwordPreviewClip,previewSwordId} from './sword-preview.js';
 import {varkhenClips} from './varkhen-clips.js';
 import {KNIGHT_SIZE,KNIGHT_SPAWN,knightBlocked,knightDistrict,drawKnightMinimap,buildKnightArea,validKnightPosition} from './knight-area.js';
@@ -906,12 +907,18 @@ function farmingAction(){
 const chestUI=mountChestUI(()=>{saveNow();});
 const benchUI=mountBenchUI(()=>{saveNow();});
 const stationUI=mountStationUI(()=>{saveNow();});
-const gatherLabel=gatherButton.querySelector('span');
+const gatherLabel=gatherButton.querySelector('span'),attackButton=document.getElementById('attack-action');
+function attackState(){return {held:inventory.snapshot()[getHeldSlot()]?.id,ready:Boolean(avatarController),busy:Boolean(avatarController?.busy),modal:modalOpen(),building:buildMode,resting:Boolean(restState),defeated:needs.defeated(),hidden:document.hidden};}
+function syncAttack(){const state=attackState();attackButton.disabled=!canPlayAttack(state);attackButton.title=attackButton.disabled?'Equip a sword and finish the current action':'Play equipped sword animation (K)';}
+function manualAttack(){const state=attackState();if(!canPlayAttack(state))return;keys.clear();setAuto(false);previewPose=null;playEquippedAttack(state,avatarAction);syncAttack();}
+attackButton.addEventListener('click',manualAttack);
+addEventListener('keydown',e=>{if(e.repeat||e.key.toLowerCase()!=='k'||shortcutBlocked(e,document))return;e.preventDefault();manualAttack();});
 function message(s){gatherToast.textContent=s;gatherToast.hidden=false;toastUntil=performance.now()+2000;}
 function setAuto(value){if(value&&knight){message('No gathering in the citadel');return;}if(value&&restState)return;auto=value;path=[];if(value){movementMode='run';facingLocked=false;syncMovement();}autoButton.setAttribute('aria-pressed',String(auto));autoButton.querySelector('span').textContent=auto?'AUTO ON':'AUTO';}
 autoButton.addEventListener('click',()=>{if(buildMode)return;keys.clear();setAuto(!auto);});
 document.addEventListener('inventory-open',()=>setAuto(false));document.addEventListener('crafting-open',()=>setAuto(false));
 function updateGather(){
+ syncAttack();
  if(restState){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=restState.mode==='wake';gatherLabel.textContent=restState.mode==='wake'?'Waking…':'Stand / Wake';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  if(buildMode){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;refreshBuild();return;}
  if(needs.defeated()){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;return;}
@@ -1145,7 +1152,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.5';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.6';
 document.getElementById('zone-budget').textContent=knight?'Oathkeeper Order • Safe settlement':away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}

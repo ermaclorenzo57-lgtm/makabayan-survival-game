@@ -181,3 +181,15 @@ button:disabled { cursor:default; }
   #bag-toggle,#craft-toggle,#build-toggle { width:48px; height:48px; }
   #bag-toggle .bag-ui-art { width:31px; height:31px; }
 }
+
+/* Field action row: remains below quick slots. Use existing HUD palette. */
+#field-actions{position:absolute;right:22px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 20px));z-index:3;display:flex;gap:7px;align-items:center;justify-content:flex-end;max-width:calc(100vw - 44px)}
+#field-actions #gather,#field-actions #attack-action{position:relative;right:auto;bottom:auto;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 12px;min-height:52px}
+#field-actions #gather[hidden]{display:none}
+#attack-action{background:linear-gradient(#4d3b36,#2d2826);border:1px solid #b39876;color:#ebd9bc;box-shadow:0 3px 12px #0008;font-weight:650}
+#attack-action:disabled{opacity:.48;cursor:default}
+#attack-action svg{width:24px;height:24px}
+#attack-action kbd{font:11px system-ui;border:1px solid #726953;border-radius:3px;padding:3px 5px}
+body.building-mode #field-actions{display:none}
+@media(pointer:coarse){#field-actions{right:16px;bottom:max(36px,env(safe-area-inset-bottom));gap:5px;max-width:calc(100vw - 32px)}#field-actions #gather,#field-actions #attack-action{min-height:58px;padding:9px 10px}#attack-action kbd{display:none}}
+@media(max-width:480px){#field-actions #attack-action,#field-actions #gather{font-size:11px;gap:4px;padding:8px}#field-actions #gather svg,#attack-action svg{width:20px;height:20px}}
