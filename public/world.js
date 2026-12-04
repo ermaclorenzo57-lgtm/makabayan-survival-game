@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {ATLAS_ZONES,canTravelAtlas,atlasVisible,mountWorldAtlas} from './world-atlas.js';
 import {createAvatarController} from './avatar-controller.js';
-import {createAutomaticDoors} from './automatic-doors.js';
+import {createAutomaticDoors,selectPushedDoor} from './automatic-doors.js';
 import {travelSpeed} from './locomotion.js';
 import {buildTreeVisuals,treeDimensions} from './tree-models.js';
 import {grassTuft} from './grass-models.js';
@@ -457,7 +457,7 @@ const allowed=['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','q
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(allowed.includes(k)&&!modalOpen()&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(!['q','r'].includes(k)||!buildMode)){e.preventDefault();keys.add(k)}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
 document.addEventListener('inventory-open',()=>keys.clear());document.addEventListener('crafting-open',()=>keys.clear());
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(!modalOpen()&&(!['q','r'].includes(k)||!buildMode))keys.add(k)});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>keys.delete(k))});
-function openAt(x,z){return Math.abs(x)<=HALF-PLAYER_RADIUS&&Math.abs(z)<=HALF-PLAYER_RADIUS&&height(x,z)>WATER+.13&&!colliders.some(c=>(!c.node||c.node.ripe)&&(x-c.x)**2+(z-c.z)**2<(c.r+PLAYER_RADIUS)**2)&&!building.blocked(x,z,PLAYER_RADIUS)&&!doorTransitionBlocked(x,z)&&!caravanBlocked(x,z,PLAYER_RADIUS)}
+function openAt(x,z,ignoreDoorKey=null){return Math.abs(x)<=HALF-PLAYER_RADIUS&&Math.abs(z)<=HALF-PLAYER_RADIUS&&height(x,z)>WATER+.13&&!colliders.some(c=>(!c.node||c.node.ripe)&&(x-c.x)**2+(z-c.z)**2<(c.r+PLAYER_RADIUS)**2)&&!building.blocked(x,z,PLAYER_RADIUS,ignoreDoorKey)&&!doorTransitionBlocked(x,z)&&!caravanBlocked(x,z,PLAYER_RADIUS)}
 const map=document.getElementById('map'),ctx=map.getContext('2d'),base=document.createElement('canvas');base.width=base.height=160;const bc=base.getContext('2d');
 const MAP_PIX=base.width, MAP_SCALE=MAP_PIX/SIZE;
 const mapCoord=v=>(v+HALF)*MAP_SCALE;
@@ -587,6 +587,21 @@ function animateDoor(p){const visual=doorVisuals.get(p.key);if(!visual){drawBuil
 }
 function doorTransitionBlocked(x,z){for(const key of doorTransitions.keys()){const e=building.edges.get(key);if(e&&edgeDistance(x,z,e)<PLAYER_RADIUS+.065)return true;}return false;}
 function tickDoors(dt){for(const [key,t] of doorTransitions){t.mixer.update(dt);t.remaining-=dt;if(t.remaining<=0)finishDoorTransition(key);}}
+// Only real player movement can initiate an opening; collision queries used by
+// spawning, wildlife and pathfinding are pure and never activate doors.
+function tryPlayerMove(x,z){
+ const p=player.position;
+ if(Math.hypot(x-p.x,z-p.z)<1e-8)return 'blocked';
+ if(openAt(x,z)){p.x=x;p.z=z;return 'moved';}
+ if(doorTransitionBlocked(x,z))return 'wait';
+ // Do not activate a second door while the nearby pushed door is opening.
+ for(const [key,t] of doorTransitions){const e=building.edges.get(key);if(t.open&&e&&edgeDistance(p.x,p.z,e)<.65)return 'wait';}
+ const door=selectPushedDoor({from:p,to:{x,z},edges:building.edges.values(),radius:PLAYER_RADIUS+.065,distance:edgeDistance,moving:key=>doorTransitions.has(key),canPassWithout:key=>openAt(x,z,key)});
+ if(!door)return 'blocked';
+ door.open=true;automaticDoors.forget(door.key);animateDoor(door);gameAudio.play('door');saveNow();
+ // Leave movement at the collision boundary until the authored clip finishes.
+ return 'wait';
+}
 function updateAutomaticDoors(dt){if(buildMode||modalOpen()||restState||needs.defeated())return;
  const changed=automaticDoors.update({dt,position:player.position,edges:building.edges.values(),distance:edgeDistance,moving:key=>doorTransitions.has(key),change:(door,open)=>{door.open=open;animateDoor(door);gameAudio.play('door');}});
  if(changed)saveNow();
@@ -933,8 +948,8 @@ function autoStep(dt){
  const next=path[0],dx=next.x-p.x,dz=next.z-p.z,d=Math.hypot(dx,dz);
  if(d<.03){path.shift();return;}
  const f=Math.min(1,PLAYER_SPEED*needs.speed()*dt/d),x=p.x+dx*f,z=p.z+dz*f;
- if(!openAt(x,z)){path=[];return;}
- p.x=x;p.z=z;p.y=playerGround(x,z);
+ const stepResult=tryPlayerMove(x,z);if(stepResult==='wait')return;if(stepResult==='blocked'){path=[];return;}
+ p.y=playerGround(p.x,p.z);
  const angle=Math.atan2(dx,dz);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*15);
 }
 gatherButton.addEventListener('click',()=>{setAuto(false);pickup();});
@@ -1100,7 +1115,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.69';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.70';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
@@ -1115,7 +1130,7 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
   turn=(keys.has('r')?1:0)-(keys.has('q')?1:0);
   if(dir.lengthSq()){
    previewPose=null;turn=0;dir.normalize();const speed=travelSpeed(movementMode,facingLocked,needs.speed()),dx=dir.x*speed*dt,dz=dir.z*speed*dt,p=player.position;
-   if(openAt(p.x+dx,p.z))p.x+=dx;if(openAt(p.x,p.z+dz))p.z+=dz;p.y=playerGround(p.x,p.z);
+   const stepX=tryPlayerMove(p.x+dx,p.z);if(stepX!=='wait')tryPlayerMove(p.x,p.z+dz);p.y=playerGround(p.x,p.z);
    if(!facingLocked||movementMode==='crouch'){const angle=Math.atan2(dir.x,dir.z);player.rotation.y+=Math.atan2(Math.sin(angle-player.rotation.y),Math.cos(angle-player.rotation.y))*Math.min(1,dt*15);}
    if(zoneDistance(p.x,p.z)>EXIT_BAND)exitArmed=true;
    if(crossedBoundary({x:oldX,z:oldZ},p,HALF,exitArmed))openTravel();

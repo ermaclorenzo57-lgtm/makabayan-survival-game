@@ -64,7 +64,7 @@ export function createBuilding(){
   nearChest(p,r=1.35){let best=null,d=r;for(const c of chests.values()){const n=Math.hypot(c.x+.5-p.x,c.z+.5-p.z);if(n<d){d=n;best=c;}}return best;},
   place(type,t,side,clear,player,inventory,free=false){
   const error=validate(type,t,side,clear,player);if(error)return {error};if(!free&&!inventory.spend(BUILD_RECIPES[type]))return {error:'Not enough materials'};return {piece:seed(type,t,side)};
- },blocked(x,z,r){for(const c of benches.values())if(furnitureHits(c.type,c.rotation,c,x,z,r))return true;for(const c of chests.values())if(furnitureHits(c.type,c.rotation,c,x,z,r))return true;for(const e of edges.values()){if(e.type==='door'&&e.open)continue;if(edgeDistance(x,z,e)<r+.065)return true;}return false;},
+ },blocked(x,z,r,ignoreDoorKey=null){for(const c of benches.values())if(furnitureHits(c.type,c.rotation,c,x,z,r))return true;for(const c of chests.values())if(furnitureHits(c.type,c.rotation,c,x,z,r))return true;for(const e of edges.values()){if(e.type==='door'&&!e.ruined&&(e.open||e.key===ignoreDoorKey))continue;if(edgeDistance(x,z,e)<r+.065)return true;}return false;},
  nearDoor(p,r=1.25){let best=null,d=r;for(const e of edges.values()){if(e.type!=='door'||e.ruined)continue;const n=edgeDistance(p.x,p.z,e);if(n<d){d=n;best=e;}}return best;}
  };
 }
