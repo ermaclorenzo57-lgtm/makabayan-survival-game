@@ -87,7 +87,7 @@ export function surfaceWeights({zone,x,z,road,clearing,lake,noise,fbm}){
 }
 export function terrainResolution(quality,maxTextureSize){
  const cap=Number.isFinite(maxTextureSize)?maxTextureSize:1024;
- const target=quality==='high'?2048:1024;
+ const target=quality==='high'?2048:quality==='low'?512:1024;
  return Math.max(128,2**Math.floor(Math.log2(Math.min(target,Math.max(128,cap)))));
 }
 // One color map and one linear height map. Blend a low-resolution weight field

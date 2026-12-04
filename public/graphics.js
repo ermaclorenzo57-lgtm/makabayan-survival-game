@@ -12,6 +12,34 @@ export function qualityConfig(quality,dpr,maxTextureSize,maxAnisotropy){
  const q=QUALITY[quality]||QUALITY.medium;
  return {...q,pixelRatio:Math.min(Math.max(1,Number.isFinite(dpr)?dpr:1),q.pixelRatio),shadowSize:Math.min(q.shadowSize,Math.max(1,Number.isFinite(maxTextureSize)?maxTextureSize:2048)),anisotropy:Math.min(q.anisotropy,Math.max(1,Number.isFinite(maxAnisotropy)?maxAnisotropy:1))};
 }
+
+// Resize only when CSS viewport or capped pixel ratio actually changes. Zoom changes
+// update camera projection separately, rather than resetting the WebGL drawing buffer.
+export function resizeDrawingBuffer(T,renderer,width,height,pixelRatio){
+ const w=Math.max(1,width),h=Math.max(1,height);
+ if(renderer.getPixelRatio()!==pixelRatio)renderer.setPixelRatio(pixelRatio);
+ const size=renderer.getSize(new T.Vector2());
+ if(size.x!==w||size.y!==h)renderer.setSize(w,h);
+}
+// Frame presentation is independent from the existing simulation tick.
+// Medium reuses the previous shadow map between at most 30 shadow passes/sec;
+// High retains a pass on every visible frame; Low has shadows disabled.
+export function createRenderBudget(){
+ let lastShadow=-Infinity,wasVisible=false,lastQuality=null;
+ return {plan({now,quality,hidden,atlasOpen,dirty=false}){
+  if(hidden||atlasOpen){wasVisible=false;return {render:false,shadow:false};}
+  const q=Object.hasOwn(QUALITY,quality)?quality:'medium',changed=q!==lastQuality||!wasVisible;
+  const interval=1000/30;
+  const shadow=q!=='low'&&(changed||dirty||q==='high'||now-lastShadow>=interval-.25);
+  if(shadow){
+   if(changed||dirty||q==='high'||!Number.isFinite(lastShadow))lastShadow=now;
+   else lastShadow+=Math.max(1,Math.floor((now-lastShadow+.25)/interval))*interval;
+  }
+  wasVisible=true;lastQuality=q;
+  return {render:true,shadow};
+ }};
+}
+
 // Equirectangular sRGB sky/ground gradient with a broad neutral sky highlight.
 // This is a stylized environment for indirect illumination, not photographed HDR.
 export function environmentPixels(width=256,height=128){
@@ -45,15 +73,20 @@ export function applyQuality({T,renderer,scene,sun,quality,environment,dpr,width
  const q=qualityConfig(quality,dpr,renderer.capabilities.maxTextureSize,renderer.capabilities.getMaxAnisotropy());
  const shadow=Boolean(q.shadowSize),old=renderer.shadowMap.enabled,oldEnv=scene.environment;
  renderer.shadowMap.enabled=shadow;renderer.shadowMap.type=T.PCFSoftShadowMap;
- if(shadow&&(sun.shadow.mapSize.x!==q.shadowSize||sun.shadow.mapSize.y!==q.shadowSize)){
-  sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(q.shadowSize,q.shadowSize);
+ renderer.shadowMap.autoUpdate=false;
+ if(!shadow||sun.shadow.mapSize.x!==q.shadowSize||sun.shadow.mapSize.y!==q.shadowSize){
+  sun.shadow.map?.dispose();sun.shadow.map=null;
+  if(shadow)sun.shadow.mapSize.set(q.shadowSize,q.shadowSize);
  }
- sun.shadow.needsUpdate=true;
- renderer.setPixelRatio(q.pixelRatio);renderer.setSize(width,height);
+ sun.shadow.needsUpdate=shadow;renderer.shadowMap.needsUpdate=shadow;
+ resizeDrawingBuffer(T,renderer,width,height,q.pixelRatio);
  scene.environment=q.environment?environment?.texture||null:null;
- scene.traverse(o=>{if(!o.material)return;for(const m of (Array.isArray(o.material)?o.material:[o.material])){
+ const materials=new Set(),textures=new Set();
+ scene.traverse(o=>{if(!o.material)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m)materials.add(m);});
+ for(const m of materials){
   if(old!==shadow||oldEnv!==scene.environment)m.needsUpdate=true;
-  for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap','bumpMap']){const tex=m[key];if(tex&&tex.anisotropy!==q.anisotropy){tex.anisotropy=q.anisotropy;tex.needsUpdate=true;}}
- }});
+  for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap','bumpMap'])if(m[key])textures.add(m[key]);
+ }
+ for(const tex of textures)if(tex.anisotropy!==q.anisotropy){tex.anisotropy=q.anisotropy;tex.needsUpdate=true;}
  return q;
 }

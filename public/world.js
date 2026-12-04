@@ -28,7 +28,7 @@ import {restoreCart,mountCartUI,cartRewardPlanFor} from './caravan.js';
 import {isWeapon} from './crafting-rules.js';
 import {ITEM_NAMES,ITEM_ICONS} from './item-icons.js';
 import {worldTime,lightingAt} from './day-night.js';
-import {readQuality,saveQuality,nextQuality,createOutdoorEnvironment,applyQuality} from './graphics.js';
+import {readQuality,saveQuality,nextQuality,qualityConfig,createOutdoorEnvironment,applyQuality,resizeDrawingBuffer,createRenderBudget} from './graphics.js';
 import {surfaceWeights,terrainResolution,bakeTerrain,createTerrainMaps} from './terrain-materials.js';
 import {createGameAudio} from './game-audio.js';
 import {createFarm,farmTarget,terrainSurface,tileAt,cropStage,selectFarmTarget} from './farming.js';
@@ -70,7 +70,7 @@ const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-perform
 const hemisphere=new T.HemisphereLight(0xb2c4d1,0x51463b,1.65);scene.add(hemisphere);
 const sun=new T.DirectionalLight(0xe5d9c1,1.9);sun.position.set(-34,55,-22);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=1;sun.shadow.camera.far=120;sun.shadow.normalBias=.025;sun.shadow.bias=-.00010;scene.add(sun,sun.target);
 let graphicsQuality=readQuality(saveStorage),outdoorEnvironment=null;
-const avatarMaterials=createAvatarMaterialKit(T);
+const avatarMaterials=createAvatarMaterialKit(T),renderBudget=createRenderBudget();
 function syncGraphics(){if(graphicsQuality!=='low'&&!outdoorEnvironment)outdoorEnvironment=createOutdoorEnvironment(T,renderer);const q=applyQuality({T,renderer,scene,sun,quality:graphicsQuality,environment:outdoorEnvironment,dpr:devicePixelRatio,width:innerWidth,height:innerHeight});avatarMaterials.setQuality(graphicsQuality,renderer.capabilities.getMaxAnisotropy());document.getElementById('quality').textContent='Quality: '+q.label;}
 syncGraphics();
 // Damp soil, moss, dead grass and weathered paths blended in world space.
@@ -440,7 +440,7 @@ loadPlayerAvatar(playerAsset).catch(e=>{console.warn('Animated character unavail
 
 let zoom=10.5;
 const camera=new T.OrthographicCamera(-20,20,15,-15,.1,240);const offset=new T.Vector3(26,32,26);
-function resize(){renderer.setSize(innerWidth,innerHeight);const a=innerWidth/innerHeight;camera.left=-zoom*a;camera.right=zoom*a;camera.top=zoom;camera.bottom=-zoom;camera.updateProjectionMatrix()}
+function resize(){const q=qualityConfig(graphicsQuality,devicePixelRatio,renderer.capabilities.maxTextureSize,renderer.capabilities.getMaxAnisotropy());resizeDrawingBuffer(T,renderer,innerWidth,innerHeight,q.pixelRatio);const a=innerWidth/Math.max(1,innerHeight);camera.left=-zoom*a;camera.right=zoom*a;camera.top=zoom;camera.bottom=-zoom;camera.updateProjectionMatrix()}
 resize();addEventListener('resize',resize);
 function adjust(n){zoom=clamp(zoom+n,2,buildMode?Math.max(36,overviewZoom(innerWidth/innerHeight,HALF)*1.35):17);resize()}
 document.getElementById('plus').onclick=()=>adjust(-2);document.getElementById('minus').onclick=()=>adjust(2);
@@ -1013,8 +1013,8 @@ const previewSelect=document.getElementById('animation-preview');
 document.getElementById('animation-preview-play').addEventListener('click',()=>{if(buildMode||modalOpen()||needs.defeated()||restState||!avatarController){message('Animation preview unavailable');return;}keys.clear();setAuto(false);avatarController.cancel();const clip=previewSelect.value;previewPose=null;if(['unarmed_idle','defend_idle'].includes(clip)){previewPose=clip;}else if(clip!=='idle')avatarAction(clip);message('Preview: '+clip.replaceAll('_',' '));});
 for(const b of document.querySelectorAll('[data-test-setting]'))b.addEventListener('click',()=>setDevSetting(b.dataset.testSetting,!devSettings[b.dataset.testSetting]));
 document.addEventListener('dev-settings-change',()=>{for(const b of document.querySelectorAll('[data-test-setting]')){const on=devSettings[b.dataset.testSetting];b.setAttribute('aria-pressed',String(on));b.querySelector('span').textContent=on?'ON':'OFF';}if(buildMode)refreshBuild();});
-for(const b of document.querySelectorAll('[data-skip-hour]'))b.addEventListener('click',()=>{worldSeconds=skipToHour(worldSeconds,Number(b.dataset.skipHour));updateTimeHUD(worldTime(worldSeconds));updateLighting(worldTime(worldSeconds));saveNow();});
-document.getElementById('skip-hour').addEventListener('click',()=>{worldSeconds+=30;updateTimeHUD(worldTime(worldSeconds));updateLighting(worldTime(worldSeconds));saveNow();});
+for(const b of document.querySelectorAll('[data-skip-hour]'))b.addEventListener('click',()=>{worldSeconds=skipToHour(worldSeconds,Number(b.dataset.skipHour));updateTimeHUD(worldTime(worldSeconds));updateLighting(worldTime(worldSeconds));if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;saveNow();});
+document.getElementById('skip-hour').addEventListener('click',()=>{worldSeconds+=30;updateTimeHUD(worldTime(worldSeconds));updateLighting(worldTime(worldSeconds));if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;saveNow();});
 document.getElementById('save-now').addEventListener('click',saveNow);
 document.getElementById('reset-area').addEventListener('click',()=>{
  const id=document.getElementById('area-reset-select').value;
@@ -1040,7 +1040,7 @@ document.getElementById('restore-world').addEventListener('click',()=>{
 document.addEventListener('inventory-consume',e=>{const {index,id}=e.detail||{};if(inventory.snapshot()[index]?.id!==id)return;if(restState){document.getElementById('bag-consume-status').textContent='Stand before using supplies';return;}if(avatarController?.busy){document.getElementById('bag-consume-status').textContent='Finish current interaction first';return;}const result=id==='water_pouch'?needs.fill(inventory,index,nearSpring()):needs.use(inventory,index);message(result==='Used'?'Supplies restored':result==='Filled'?'Waterskin filled':result);document.getElementById('bag-consume-status').textContent=result==='Used'?'Supplies restored':result;refreshNeeds();if(result==='Used'){avatarAction(id==='water_pouch_full'?'drink':'eat',id==='berries'?'berries':null);gameAudio.play(id==='water_pouch_full'?'water':'eat');}if(result==='Used'||result==='Filled')saveNow();});
 const travelPanel=document.getElementById('travel-panel'),travelButton=document.getElementById('world-travel'),travelInspector=document.getElementById('travel-inspector');
 let exitArmed=true,selectedDestination=null,travelPending=false,inspectorRenderKey='';
-const atlas=mountWorldAtlas(travelPanel.querySelector('.world-atlas'));
+const atlas=mountWorldAtlas(travelPanel.querySelector('.world-atlas'),()=>graphicsQuality);
 const travelField=id=>document.getElementById('travel-'+id);
 const difficultyLabels={green:['Easy / safe','#b7db9c'],yellow:['Medium','#edca71'],red:['High','#e88879'],violet:['Supernatural','#c1a1ee']};
 travelPanel.querySelector('.world-legend').innerHTML='<b>Green • Easy / safe</b> &nbsp; <span style="color:#edca71">Yellow • Medium</span> &nbsp; <span style="color:#e88879">Red • Hard</span> &nbsp; <span style="color:#c1a1ee">Violet • Supernatural</span> &nbsp; • Select a location for details. Expeditions refresh after 10 minutes away.';
@@ -1122,13 +1122,13 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.79';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.80';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
 syncGraphics();updateCrafting();
 updateTimeHUD(worldTime(worldSeconds));updateLighting(worldTime(worldSeconds));
-function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),oldX=player.position.x,oldZ=player.position.z;const right=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
+function frame(now=performance.now()){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),oldX=player.position.x,oldZ=player.position.z;const right=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
  tickDoors(dt);updateAutomaticDoors(dt);
  let turn=0;
  dir.set(right-forward,0,-right-forward);
@@ -1152,7 +1152,13 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
  if(needs.defeated()&&!wasDefeated){if(restState)finishRest();keys.clear();setAuto(false);previewPose=null;avatarController?.cancel();message('Character defeated — recover without losing supplies');refreshNeeds();saveNow();}wasDefeated=needs.defeated();
  worldSeconds+=dt;const time=worldTime(worldSeconds);updateLighting(time);if(clock.elapsedTime-lastSave>=2){lastSave=clock.elapsedTime;saveNow();}
  const deltaX=player.position.x-oldX,deltaZ=player.position.z-oldZ,actualSpeed=dt>0?Math.hypot(deltaX,deltaZ)/dt:0;gameAudio.update(Math.hypot(deltaX,deltaZ),facingLocked?'walk':movementMode,!buildMode&&!modalOpen()&&!restState);const craftJob=craftQueue.snapshot();avatarController?.update(dt,actualSpeed,inventory.snapshot()[getHeldSlot()]?.id,needs.speed()<1,Boolean(craftJob&&Date.now()<craftJob.finishAt&&!buildMode),{dx:deltaX,dz:deltaZ,yaw:player.rotation.y,mode:buildMode?'run':movementMode,locked:!buildMode&&facingLocked,turn,defeated:needs.defeated(),rest:restState?.mode,preview:!buildMode&&testPanel&&!testPanel.hidden?previewPose:null});
- updateWildlife(clock.elapsedTime,dt);renderer.render(scene,camera);positionBuildContext();
+ updateWildlife(clock.elapsedTime,dt);
+ const presentation=renderBudget.plan({now,quality:graphicsQuality,hidden:document.hidden,atlasOpen:travelPanel.open,dirty:renderer.shadowMap.needsUpdate});
+ if(presentation.render){
+  if(presentation.shadow){renderer.shadowMap.needsUpdate=true;sun.shadow.needsUpdate=true;}
+  renderer.render(scene,camera);positionBuildContext();
+ }
+
  if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;for(const tile of farm.tiles.values())if(tile.crop)syncCrop(tile);refreshNeeds();if(refillBerries())saveNow();updateTimeHUD(time);const p=player.position;updateGather();if(!gatherToast.hidden&&performance.now()>toastUntil)gatherToast.hidden=true;ctx.drawImage(base,0,0);for(const t of building.floors.values()){ctx.fillStyle='#af8c61';ctx.fillRect(mapCoord(t.x),mapCoord(t.z),MAP_SCALE,MAP_SCALE);}for(const c of building.chests.values()){ctx.fillStyle='#d2aa71';ctx.fillRect(mapCoord(c.x)+1,mapCoord(c.z)+1,Math.max(1,MAP_SCALE-2),Math.max(1,MAP_SCALE-2));}for(const t of farm.tiles.values()){ctx.fillStyle=cropStage(t)===4?'#d7aa62':t.crop?'#637c45':t.wet?'#50433b':'#987350';ctx.fillRect(mapCoord(t.x),mapCoord(t.z),MAP_SCALE,MAP_SCALE);}ctx.fillStyle='#30452d';for(const t of trunks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),({small:1.15,medium:1.65,large:2.25}[t.sizeTier]||1.4),0,Math.PI*2);ctx.fill()}ctx.fillStyle='#a6a59a';for(const t of rocks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.2,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#d0c9af';for(const t of looseRocks){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-.7,mapCoord(t.z)-.7,1.4,1.4)}ctx.fillStyle='#ab8c60';for(const t of looseLogs){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-1.2,mapCoord(t.z)-.6,2.4,1.2)}ctx.fillStyle='#cf6561';for(const t of berryBushes){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);ctx.fill()}for(const n of resources){if(!n.ripe||!['fiber','resin','iron_ore','copper_ore'].includes(n.type))continue;const x=mapCoord(n.x),z=mapCoord(n.z);ctx.fillStyle=n.type==='fiber'?'#c2b477':n.type==='resin'?'#c4934e':n.type==='iron_ore'?'#e29a68':'#77c8ac';ctx.strokeStyle='#25312a';ctx.lineWidth=.65;ctx.beginPath();if(n.type==='fiber'){ctx.moveTo(x,z-2.2);ctx.lineTo(x+1.8,z+1.6);ctx.lineTo(x-1.8,z+1.6);ctx.closePath();}else if(n.type==='iron_ore'){ctx.moveTo(x,z-2.2);ctx.lineTo(x+2.1,z);ctx.lineTo(x,z+2.2);ctx.lineTo(x-2.1,z);ctx.closePath();}else if(n.type==='copper_ore'){ctx.rect(x-1.8,z-1.8,3.6,3.6);}else{ctx.arc(x,z,1.5,0,Math.PI*2);}ctx.fill();ctx.stroke();ctx.lineWidth=1;}ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=zoneDistance(p.x,p.z)<EXIT_BAND?'Zone boundary — cross the line to travel':away?zoneConfig.name:clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • '+SIZE+' × '+SIZE+' • '+Math.round(p.x)+', '+Math.round(p.z);if(away){const sum=types=>resources.filter(n=>n.ripe&&types.includes(n.type)).reduce((v,n)=>v+n.quantity,0);document.getElementById('zone-budget').textContent='Wood '+sum(['tree','loose_log'])+'/'+zoneConfig.woodCap+' • Rock '+sum(['boulder','loose_rock'])+'/'+zoneConfig.rockCap+' remaining';}if(travelPanel.open)refreshTravel()}
 }
 frame();
