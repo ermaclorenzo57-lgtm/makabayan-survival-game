@@ -489,7 +489,7 @@ const restButton=document.getElementById('rest-character');
 function syncRest(){restButton.textContent=restState?.mode==='wake'?'Waking…':restState?'Stand / Wake':'Sit / Rest';restButton.disabled=restState?.mode==='wake'||needs.defeated();restButton.setAttribute('aria-pressed',String(!!restState));}
 function finishRest(){if(!restState)return;const origin=restState.origin;restState=null;player.position.set(origin.x,playerGround(origin.x,origin.z),origin.z);player.rotation.y=origin.yaw;avatarController?.cancel();syncRest();saveNow();}
 function stopRest(){if(!restState||restState.mode==='wake')return;if(restState.mode==='sleep'){restState.mode='wake';restState.remaining=2.72;syncRest();}else finishRest();}
-function startRest(bed=null){if(restState){stopRest();return;}if(buildMode||modalOpen()||needs.defeated()||avatarController?.busy)return;const p=player.position;if(!openAt(p.x,p.z))return;keys.clear();setAuto(false);previewPose=null;const origin={x:p.x,z:p.z,yaw:player.rotation.y};restState={mode:bed?'sleep':'sit',origin,remaining:0};if(bed){p.set(bed.x+.5,furnitureY(bed)+.065,bed.z+.5);// Sleep clip places the head along local -Z; the bedroll pillow lies at local +Z.
+function startRest(bed=null){if(wardTrial.active){message('Leave the duel before resting');return;}if(restState){stopRest();return;}if(buildMode||modalOpen()||needs.defeated()||avatarController?.busy)return;const p=player.position;if(!openAt(p.x,p.z))return;keys.clear();setAuto(false);previewPose=null;const origin={x:p.x,z:p.z,yaw:player.rotation.y};restState={mode:bed?'sleep':'sit',origin,remaining:0};if(bed){p.set(bed.x+.5,furnitureY(bed)+.065,bed.z+.5);// Sleep clip places the head along local -Z; the bedroll pillow lies at local +Z.
  player.rotation.y=(furnitureRotation(bed.rotation)+2)*Math.PI/2;}syncRest();message(bed?'Resting on bedroll':'Sitting — rest to recover');saveNow();}
 restButton.addEventListener('click',()=>startRest(building.nearRest(player.position)));
 const saveStatus=document.getElementById('save-status');
@@ -909,24 +909,37 @@ const chestUI=mountChestUI(()=>{saveNow();});
 const benchUI=mountBenchUI(()=>{saveNow();});
 const stationUI=mountStationUI(()=>{saveNow();});
 const gatherLabel=gatherButton.querySelector('span'),attackButton=document.getElementById('attack-action');
-function attackState(){return {held:inventory.snapshot()[getHeldSlot()]?.id,ready:Boolean(avatarController),busy:Boolean(avatarController?.busy),modal:modalOpen(),building:buildMode,resting:Boolean(restState),defeated:needs.defeated(),hidden:document.hidden};}
+function attackState(){return {held:wardTrial.active?duelItem():inventory.snapshot()[getHeldSlot()]?.id,ready:Boolean(avatarController),busy:Boolean(avatarController?.busy),modal:modalOpen(),building:buildMode,resting:Boolean(restState),defeated:needs.defeated(),hidden:document.hidden};}
 function syncAttack(){const state=attackState();attackButton.disabled=!canPlayAttack(state);attackButton.title=attackButton.disabled?'Equip a sword and finish the current action':'Play equipped sword animation (K)';}
-function manualAttack(){const state=attackState();if(!canPlayAttack(state))return;keys.clear();setAuto(false);previewPose=null;playEquippedAttack(state,avatarAction);syncAttack();}
+function manualAttack(){const state=attackState();if(!canPlayAttack(state))return;keys.clear();setAuto(false);previewPose=null;if(wardTrial.active)wardTrial.attack();else playEquippedAttack(state,avatarAction);syncAttack();}
 attackButton.addEventListener('click',manualAttack);
 addEventListener('keydown',e=>{if(e.repeat||e.key.toLowerCase()!=='k'||shortcutBlocked(e,document))return;e.preventDefault();manualAttack();});
 function message(s){gatherToast.textContent=s;gatherToast.hidden=false;toastUntil=performance.now()+2000;}
 function setAuto(value){if(value&&knight){message('No gathering in the citadel');return;}if(value&&restState)return;auto=value;path=[];if(value){movementMode='run';facingLocked=false;syncMovement();}autoButton.setAttribute('aria-pressed',String(auto));autoButton.querySelector('span').textContent=auto?'AUTO ON':'AUTO';}
 autoButton.addEventListener('click',()=>{if(buildMode)return;keys.clear();setAuto(!auto);});
 document.addEventListener('inventory-open',()=>setAuto(false));document.addEventListener('crafting-open',()=>setAuto(false));
-let trialZoom=null,trialYaw=null;
- const wardTrial=mountDuel(document,{onOpen(){keys.clear();setAuto(false);previewPose=null;trialZoom=zoom;trialYaw=player.rotation.y;player.rotation.y=Math.atan2(-player.position.x,-10.5-player.position.z);zoom=4.8;resize();},onClose(exit){knightArea?.finishWard();avatarController?.cancel();keys.clear();if(exit&&trialZoom!==null){zoom=trialZoom;trialZoom=null;player.rotation.y=trialYaw;trialYaw=null;resize();}},canPlayer(){return Boolean(avatarController&&!avatarController.busy);},onPlayer(){const held=inventory.snapshot()[getHeldSlot()]?.id;return avatarAction('varkhen_slash_horizontal',previewSwordId(held==='training_sword'||held==='rusty_sword'||held==='iron_sword'||held==='knight_sword'||held==='dark_knight_sword'?held:'training_sword'));},onBoss(){knightArea?.setWard({color:0xb989dc});}});
+function duelItem(){const held=inventory.snapshot()[getHeldSlot()]?.id;return ['training_sword','rusty_sword','iron_sword','knight_sword','dark_knight_sword'].includes(held)?held:'training_sword';}
+ const wardTrial=mountDuel(document,{
+ onOpen(){keys.clear();setAuto(false);previewPose=null;},
+ onBegin(){keys.clear();setAuto(false);knightArea?.resetDuel();},
+ onClose(){knightArea?.resetDuel();keys.clear();},
+ onEnd(){knightArea?.stopDuelMove();},
+ canPlayer(){return Boolean(avatarController&&!avatarController.busy&&!restState&&!needs.defeated());},
+ onPlayer(){return avatarAction('varkhen_slash_horizontal',duelItem());},
+ onBoss(){knightArea?.setWard({color:0xb989dc});},
+ onMove(event,dt){knightArea?.moveDuel(event,dt,player.position);},
+ onIdle(){knightArea?.stopDuelMove();},
+ positions(){return {player:player.position,npc:knightArea?.position||player.position};},
+ paused(){return modalOpen()||buildMode||Boolean(restState)||needs.defeated()||document.hidden;}
+ });
+ addEventListener('keydown',e=>{if(e.key==='Escape'&&!modalOpen()&&wardTrial.open)wardTrial.close();});
 function updateGather(){
  syncAttack();
  if(restState){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=restState.mode==='wake';gatherLabel.textContent=restState.mode==='wake'?'Waking…':'Stand / Wake';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  if(buildMode){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;refreshBuild();return;}
  if(needs.defeated()){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;return;}
  if(avatarController?.busy&&!(avatarController.equipping&&farmingTool()&&!away)){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=true;gatherLabel.textContent='Finishing interaction…';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
- if(knight){farmOutline.visible=false;const near=knightArea.near(player.position);gatherButton.hidden=!near;gatherButton.disabled=!near;gatherLabel.textContent='Challenge Varkhen';gatherButton.setAttribute('aria-label','Challenge Varkhen to a tutorial duel');return;}
+ if(knight){farmOutline.visible=false;const near=!wardTrial.open&&knightArea.near(player.position);gatherButton.hidden=!near;gatherButton.disabled=!near;gatherLabel.textContent='Challenge Varkhen';gatherButton.setAttribute('aria-label','Challenge Varkhen to a tutorial duel');return;}
  const loot=nearbyLoot();if(loot){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=loot.storage.snapshot().some(Boolean)?'Open supply chest':'Inspect empty chest';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  const action=farmingAction();if(action){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=action.label;gatherButton.setAttribute('aria-label',action.label);if(action.kind==='refill')farmOutline.visible=false;else highlightFarm(action.target,action.kind==='blocked'?0xc07863:0xa9c38b);return;}
  farmOutline.visible=false;
@@ -943,7 +956,7 @@ function updateGather(){
 function pickup(){
  if(restState){stopRest();return;}
  if(modalOpen()||buildMode||needs.defeated())return;
- if(knight){if(knightArea.near(player.position)){if(avatarController?.busy){message('Finish current interaction first');return;}if(!knightArea.loaded||!avatarController){message('Characters are still loading');return;}wardTrial.openTrial();}return;}
+ if(knight){if(!wardTrial.open&&knightArea.near(player.position)){if(avatarController?.busy){message('Finish current interaction first');return;}if(!knightArea.loaded||!avatarController){message('Characters are still loading');return;}wardTrial.openTrial();}return;}
  if(avatarController?.busy){if(avatarController.equipping&&farmingTool()&&!away)avatarController.cancel();else{if(!auto)message('Finish current interaction first');return;}}
  previewPose=null;
  const now=performance.now();if(now-lastHarvest<650){if(!auto&&farmingTool())message('Ready shortly');return;}
@@ -1129,6 +1142,7 @@ function closeTravelInspector(restoreFocus=true){
 }
 function openTravel(){
  if(restState||modalOpen()||buildMode||avatarController?.busy||needs.defeated()||travelPending)return false;
+ if(wardTrial.open)wardTrial.close();
  keys.clear();setAuto(false);previewPose=null;closeTravelInspector(false);
  travelPanel.showModal();atlas.open(zoneId,frostbiteDiscovered);exitArmed=false;return true;
 }
@@ -1155,7 +1169,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.8';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.9';
 document.getElementById('zone-budget').textContent=knight?'Oathkeeper Order • Safe settlement':away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
@@ -1179,12 +1193,12 @@ function frame(now=performance.now()){requestAnimationFrame(frame);const dt=Math
  if(restState&&(dir.lengthSq()||keys.has('q')||keys.has('r'))){stopRest();keys.clear();}
  if(restState?.mode==='wake'){restState.remaining-=dt;if(restState.remaining<=0)finishRest();}
  autoStep(dt);
- focus.lerp(buildMode?buildFocus:wardTrial.open?desired.set(player.position.x*.5,player.position.y+.55,(player.position.z-10.5)*.5):player.position,1-Math.exp(-dt*8));desired.copy(focus).add(offset);camera.position.copy(desired);camera.lookAt(focus);
+ focus.lerp(buildMode?buildFocus:player.position,1-Math.exp(-dt*8));desired.copy(focus).add(offset);camera.position.copy(desired);camera.lookAt(focus);
  if(clock.elapsedTime-lastCraftTick>=.2){lastCraftTick=clock.elapsedTime;if(craftQueue.snapshot())updateCrafting();let changed=false;for(const b of building.benches.values())if(b.processor.tick())changed=true;benchUI.render();stationUI.render();if(changed)saveNow();}
- if(!modalOpen()&&!buildMode&&document.visibilityState!=='hidden')needs.advance(dt,restState?.mode);
+ if(!modalOpen()&&!buildMode&&!wardTrial.active&&document.visibilityState!=='hidden')needs.advance(dt,restState?.mode);
  if(needs.defeated()&&!wasDefeated){if(restState)finishRest();keys.clear();setAuto(false);previewPose=null;avatarController?.cancel();message('Character defeated — recover without losing supplies');refreshNeeds();saveNow();}wasDefeated=needs.defeated();
  worldSeconds+=dt;const time=worldTime(worldSeconds);updateLighting(time);if(clock.elapsedTime-lastSave>=2){lastSave=clock.elapsedTime;saveNow();}
- const deltaX=player.position.x-oldX,deltaZ=player.position.z-oldZ,actualSpeed=dt>0?Math.hypot(deltaX,deltaZ)/dt:0;gameAudio.update(Math.hypot(deltaX,deltaZ),facingLocked?'walk':movementMode,!buildMode&&!modalOpen()&&!restState);const craftJob=craftQueue.snapshot();avatarController?.update(dt,actualSpeed,inventory.snapshot()[getHeldSlot()]?.id,needs.speed()<1,Boolean(craftJob&&Date.now()<craftJob.finishAt&&!buildMode),{dx:deltaX,dz:deltaZ,yaw:player.rotation.y,mode:buildMode?'run':movementMode,locked:!buildMode&&facingLocked,turn,defeated:needs.defeated(),rest:restState?.mode,preview:!buildMode&&testPanel&&!testPanel.hidden?previewPose:null});
+ const deltaX=player.position.x-oldX,deltaZ=player.position.z-oldZ,actualSpeed=dt>0?Math.hypot(deltaX,deltaZ)/dt:0;gameAudio.update(Math.hypot(deltaX,deltaZ),facingLocked?'walk':movementMode,!buildMode&&!modalOpen()&&!restState);const craftJob=craftQueue.snapshot();avatarController?.update(dt,actualSpeed,wardTrial.active?duelItem():inventory.snapshot()[getHeldSlot()]?.id,needs.speed()<1,Boolean(craftJob&&Date.now()<craftJob.finishAt&&!buildMode),{dx:deltaX,dz:deltaZ,yaw:player.rotation.y,mode:buildMode?'run':movementMode,locked:!buildMode&&facingLocked,turn,defeated:needs.defeated(),rest:restState?.mode,preview:!buildMode&&testPanel&&!testPanel.hidden?previewPose:null});
  updateWildlife(clock.elapsedTime,dt);wardTrial.update(dt);
  const presentation=renderBudget.plan({now,quality:graphicsQuality,hidden:document.hidden,atlasOpen:travelPanel.open,dirty:renderer.shadowMap.needsUpdate});
  if(presentation.render){

@@ -218,3 +218,13 @@ body.building-mode #field-actions{display:none}
 .duel-meter b{text-align:right;font-size:11px}
 #trial-attack{min-width:115px;min-height:44px;background:#62433d;border-color:#d2aa7a}
 #trial-attack:disabled{opacity:.5}
+
+/* Non-modal live duel HUD; never covers the movement or field-action controls. */
+#varkhen-trial[hidden]{display:none}
+#varkhen-trial{inset:70px 0 auto;z-index:5;width:min(390px,calc(100vw - 24px));max-height:34vh;padding:9px 12px;pointer-events:none;background:#19231ee8}
+#varkhen-trial button{pointer-events:auto;min-height:36px}
+#varkhen-trial header h2{font-size:17px}
+#varkhen-trial[data-phase="battle"] .trial-kicker{display:none}
+#varkhen-trial[data-phase="battle"] #trial-line{font-size:11px;margin:3px 0}
+#varkhen-trial[data-phase="battle"] #trial-feedback{margin:3px 0}
+@media(max-width:550px){#varkhen-trial{inset:44px 0 auto;width:min(255px,calc(100vw - 100px));max-height:37vh;padding:6px 8px;font-size:11px}#varkhen-trial header h2{font-size:14px}.duel-meter{grid-template-columns:62px minmax(30px,1fr) 54px;gap:4px;font-size:10px}.duel-meter b{font-size:9px}}
