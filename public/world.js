@@ -23,6 +23,7 @@ import {restoreCart,mountCartUI,cartRewardPlanFor} from './caravan.js';
 import {isWeapon} from './crafting-rules.js';
 import {ITEM_NAMES,ITEM_ICONS} from './item-icons.js';
 import {worldTime,lightingAt} from './day-night.js';
+import {readQuality,saveQuality,nextQuality,createOutdoorEnvironment,applyQuality} from './graphics.js';
 import {createGameAudio} from './game-audio.js';
 import {createFarm,farmTarget,terrainSurface,tileAt,cropStage,selectFarmTarget} from './farming.js';
 import {FLOOR_NAMES,FLOOR_UPGRADES,MAX_FLOOR_LEVEL,WALL_NAMES,WALL_UPGRADES,MAX_WALL_LEVEL,EDGE_NAMES,edgeUpgradeCost,createBuilding,BUILD_RECIPES,edgeAt,edgeDistance,nearestBuildTarget,overviewZoom,isFurniture,furnitureRotation,furnitureFootprint} from './building.js';
@@ -59,9 +60,12 @@ function height(x,z){
  return h;
 }
 const scene=new T.Scene();scene.background=new T.Color(0x586563);scene.fog=new T.Fog(0x586563,104,170); // Camera-depth haze beyond the playable map; boundary mist is separate.
-const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;document.body.prepend(renderer.domElement);
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=T.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;document.body.prepend(renderer.domElement);
 const hemisphere=new T.HemisphereLight(0xb2c4d1,0x51463b,1.65);scene.add(hemisphere);
-const sun=new T.DirectionalLight(0xe5d9c1,1.9);sun.position.set(-34,55,-22);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=1;sun.shadow.camera.far=120;sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;scene.add(sun,sun.target);
+const sun=new T.DirectionalLight(0xe5d9c1,1.9);sun.position.set(-34,55,-22);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=1;sun.shadow.camera.far=120;sun.shadow.normalBias=.025;sun.shadow.bias=-.00010;scene.add(sun,sun.target);
+let graphicsQuality=readQuality(saveStorage),outdoorEnvironment=null;
+function syncGraphics(){if(graphicsQuality!=='low'&&!outdoorEnvironment)outdoorEnvironment=createOutdoorEnvironment(T,renderer);const q=applyQuality({T,renderer,scene,sun,quality:graphicsQuality,environment:outdoorEnvironment,dpr:devicePixelRatio,width:innerWidth,height:innerHeight});document.getElementById('quality').textContent='Quality: '+q.label;}
+syncGraphics();
 // Damp soil, moss, dead grass and weathered paths blended in world space.
 function colorAt(x,z,y){
  const n=fbm(x*.15+4,z*.15),fine=fbm(x*.58-4,z*.58+7);
@@ -433,7 +437,7 @@ async function loadPlayerAvatar(url){
 const playerAsset='./assets/makabayan_character_v1.0.glb';
 loadPlayerAvatar(playerAsset).catch(e=>{console.warn('Animated character unavailable',e);return loadPlayerAvatar('./assets/character_medieval_arms_down.glb');}).catch(e=>console.warn('Using placeholder',e));
 
-let zoom=10.5, high=true;
+let zoom=10.5;
 const camera=new T.OrthographicCamera(-20,20,15,-15,.1,240);const offset=new T.Vector3(26,32,26);
 function resize(){renderer.setSize(innerWidth,innerHeight);const a=innerWidth/innerHeight;camera.left=-zoom*a;camera.right=zoom*a;camera.top=zoom;camera.bottom=-zoom;camera.updateProjectionMatrix()}
 resize();addEventListener('resize',resize);
@@ -444,7 +448,7 @@ function syncFullscreen(){const active=Boolean(document.fullscreenElement||docum
 fullButton.addEventListener('click',async()=>{try{const active=document.fullscreenElement||document.webkitFullscreenElement;if(active){const exit=document.exitFullscreen||document.webkitExitFullscreen;if(!exit)throw Error('Fullscreen unavailable');await exit.call(document);}else{const root=document.documentElement,enter=root.requestFullscreen||root.webkitRequestFullscreen;if(!enter)throw Error('Fullscreen unavailable');await enter.call(root);}syncFullscreen();}catch{message('Fullscreen is unavailable in this browser. Try F11 on desktop.');}});
 document.addEventListener('fullscreenchange',syncFullscreen);document.addEventListener('webkitfullscreenchange',syncFullscreen);
 renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();adjust(Math.sign(e.deltaY)*1.4)},{passive:false});
-document.getElementById('quality').onclick=()=>{high=!high;renderer.shadowMap.enabled=high;renderer.setPixelRatio(high?Math.min(devicePixelRatio,1.5):1);renderer.setSize(innerWidth,innerHeight);ground.material.needsUpdate=true;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});document.getElementById('quality').textContent='Quality: '+(high?'High':'Low')};
+document.getElementById('quality').onclick=()=>{graphicsQuality=nextQuality(graphicsQuality);saveQuality(saveStorage,graphicsQuality);syncGraphics();resize();};
 const keys=new Set();
 let movementMode='run',facingLocked=false;
 const movementButtons={walk:document.getElementById('move-walk'),crouch:document.getElementById('move-crouch'),lock:document.getElementById('move-lock')};
@@ -974,7 +978,7 @@ function updateLighting(time){
  const s=lightingAt(time.hour),blend=(color,k)=>color.copy(colorA.setHex(s.a[k])).lerp(colorB.setHex(s.b[k]),s.mix);
  blend(scene.background,'sky');scene.fog.color.copy(scene.background);scene.fog.near=s.fogNear;scene.fog.far=s.fogFar;
  blend(hemisphere.color,'ambient');blend(hemisphere.groundColor,'ground');hemisphere.intensity=s.hemi;
- blend(sun.color,'key');sun.intensity=s.direct;
+ blend(sun.color,'key');sun.intensity=s.direct;scene.environmentIntensity=scene.environment?s.environment:0;renderer.toneMappingExposure=s.exposure;
  sun.target.position.set(focus.x,0,focus.z);sun.position.set(focus.x+s.x,s.y,focus.z+s.z);
  for(const u of fogUniforms){u.uTime.value=clock.elapsedTime;u.uMistLight.value=s.mist;}
 }
@@ -1115,11 +1119,11 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.70';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.71';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
-updateCrafting();
+syncGraphics();updateCrafting();
 updateTimeHUD(worldTime(worldSeconds));updateLighting(worldTime(worldSeconds));
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),oldX=player.position.x,oldZ=player.position.z;const right=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
  tickDoors(dt);updateAutomaticDoors(dt);

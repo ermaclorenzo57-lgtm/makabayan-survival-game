@@ -1,9 +1,9 @@
 // Pure time/lighting model. One in-game day per 12 real minutes.
 export const DAY_SECONDS=720, START_HOUR=8;
-const night={sky:0x24364a,ambient:0xb2c6e0,ground:0x6b7480,key:0xb7cdef,hemi:1.28,direct:.88,fogNear:96,fogFar:155,mist:.72};
-const dawn={sky:0x615750,ambient:0xc5b6a1,ground:0x6d5a4c,key:0xffbd82,hemi:1.40,direct:1.38,fogNear:100,fogFar:160,mist:.88};
-const day={sky:0x586563,ambient:0xb2c4d1,ground:0x51463b,key:0xe5d9c1,hemi:1.65,direct:1.9,fogNear:104,fogFar:170,mist:1};
-const dusk={sky:0x594b49,ambient:0xcbb6ac,ground:0x69554b,key:0xefac83,hemi:1.43,direct:1.40,fogNear:100,fogFar:160,mist:.88};
+const night={sky:0x283b4d,ambient:0xb4c8df,ground:0x777a76,key:0xb5c9e8,hemi:1.30,direct:.92,environment:.19,exposure:1.06,fogNear:96,fogFar:155,mist:.72};
+const dawn={sky:0x72645c,ambient:0xc9c7bb,ground:0x766b56,key:0xffcb98,hemi:1.36,direct:1.63,environment:.28,exposure:1.04,fogNear:100,fogFar:160,mist:.88};
+const day={sky:0x677a78,ambient:0xbdcdd6,ground:0x615a46,key:0xffe4bd,hemi:1.37,direct:2.15,environment:.34,exposure:1.00,fogNear:104,fogFar:170,mist:1};
+const dusk={sky:0x685a57,ambient:0xc4bccc,ground:0x756450,key:0xffba89,hemi:1.36,direct:1.65,environment:.26,exposure:1.04,fogNear:100,fogFar:160,mist:.88};
 const frames=[[0,night],[4.5,night],[6,dawn],[8,day],[16,day],[18,dusk],[20,night],[24,night]];
 export function worldTime(seconds){
  const total=START_HOUR+Math.max(0,Number.isFinite(seconds)?seconds:0)*24/DAY_SECONDS;
@@ -19,5 +19,5 @@ export function lightingAt(hour){
  // Single shadow-casting key light; rotate smoothly instead of adding more shadow passes.
  const angle=(hour-12)*Math.PI/12;
  const elevation=29+27*Math.max(0,Math.cos(angle));
- return {a,b,mix,hemi:lerp('hemi'),direct:lerp('direct'),fogNear:lerp('fogNear'),fogFar:lerp('fogFar'),mist:lerp('mist'),x:45*Math.sin(angle),y:elevation,z:-24*Math.cos(angle)};
+ return {a,b,mix,hemi:lerp('hemi'),direct:lerp('direct'),environment:lerp('environment'),exposure:lerp('exposure'),fogNear:lerp('fogNear'),fogFar:lerp('fogFar'),mist:lerp('mist'),x:45*Math.sin(angle),y:elevation,z:-24*Math.cos(angle)};
 }
