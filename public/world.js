@@ -508,6 +508,7 @@ function highlightFarm(t,color){farmOutline.visible=true;farmOutline.material.co
 const doorVisuals=new Map(),doorTransitions=new Map(),automaticDoors=createAutomaticDoors();
 const buildMeshes=new Map(),coverBackups=new Map(),buildTimber=[0x675039,0x806343,0x554533,0x94734e,0x626961,0x414740].map(color=>new T.MeshStandardMaterial({color,roughness:.94}));
 const buildBoxGeo=new T.BoxGeometry(1,1,1),woodlandArt=createWoodlandArt();
+for(let i=0;i<buildTimber.length;i++){const surface=woodlandArt.propSurfaces[i<4?'timber':i===4?'stone':'iron'];buildTimber[i].map=surface.map;buildTimber[i].bumpMap=surface.bumpMap;buildTimber[i].bumpScale=i<4?.014:.009;}
 function clearBuildCover(t){
  if(coverBackups.has(t.key))return;const saved=[],within=p=>Math.floor(p.x)===t.x&&Math.floor(p.z)===t.z;
  const hide=(mesh,index)=>{const matrix=new T.Matrix4();mesh.getMatrixAt(index,matrix);saved.push({mesh,index,matrix});mesh.setMatrixAt(index,hideCoverMatrix);mesh.instanceMatrix.needsUpdate=true;};
@@ -643,7 +644,7 @@ function drawBuildPiece(p){
  g.position.set(x,ys.length?Math.max(...ys):height(x,z)+.09,z);g.rotation.y=p.axis==='x'?0:Math.PI/2;
  const h=1.62;
  for(const x0 of [-.45,.45]){board(x0,.16,0,.18,.32,.20,4);board(x0,(p.ruined?.80:h)/2,0,.11,p.ruined?.80:h,.16,2);}
- if(p.ruined){for(let i=0;i<5;i++){const hh=[.54,.19,.38,.24,.65][i];board(-.36+i*.18,hh/2,0,.172,hh,.105,i%3);}board(-.15,.53,0,.64,.09,.14,1,-.42);board(.24,.17,.22,.61,.08,.13,2,.24,.4);finish();return;}
+ if(p.ruined){finish();g.add(woodlandArt.ruinedEdge(p.type));return;}
  board(0,h-.07,0,1,.14,.18,2);
  if(p.type==='door'){
   function doorBoard(x,y,z,w,h,d,mat){if(p.open)board(-.37-z,y,x,w,h,d,mat,0,-Math.PI/2);else board(-.37+x,y,z,w,h,d,mat);}
@@ -695,7 +696,7 @@ function findCart(x,z){const candidates=[];for(let tz=-12;tz<=12;tz++)for(let tx
 const oldCart=restored?.landmarks?.cart,preferred=oldCart|| (ruinOrigin?{x:ruinOrigin.x+3.5,z:ruinOrigin.z+1.5}:{x:3.5,z:2.5});
 landmarks.cart=away?null:validCart(preferred)?preferred:findCart(preferred.x,preferred.z);
 const cartRoot=new T.Group();let cartModel=null;
-function syncCartModel(){if(cartModel)cartRoot.remove(cartModel);const model=woodlandArt.cart(caravanProject.completed),fit=new T.Group();fit.add(model);fit.updateMatrixWorld(true);const box=new T.Box3().setFromObject(fit),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3()),scale=Math.min(2.75/size.x,2.75/size.z,1.75/size.y);fit.scale.setScalar(scale);fit.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale);cartRoot.add(fit);cartModel=fit;}
+function syncCartModel(){if(cartModel){cartRoot.remove(cartModel);cartModel.traverse(o=>{if(o.isInstancedMesh)o.dispose();});}const model=woodlandArt.cart(caravanProject.completed),fit=new T.Group();fit.add(model);fit.updateMatrixWorld(true);const box=new T.Box3().setFromObject(fit),size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3()),scale=Math.min(2.75/size.x,2.75/size.z,1.75/size.y);fit.scale.setScalar(scale);fit.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale);cartRoot.add(fit);cartModel=fit;}
 syncCartModel();
 const caravan=addSceneryResource('ruined-cart','cart',landmarks.cart,3,cartRoot);if(caravan){for(const t of cartFootprint(landmarks.cart))caravanTiles.add(t.key);}
 
@@ -1118,7 +1119,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.76';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.77';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
