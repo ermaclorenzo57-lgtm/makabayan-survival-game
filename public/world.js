@@ -7,6 +7,7 @@ import {buildTreeVisuals,treeDimensions} from './tree-models.js';
 import {materialCount,treeYieldFromSave} from './wood-types.js';
 import {makeRockGeometry,createStoneMaterial} from './resource-art.js';
 import {createPondWater} from './pond-water.js';
+import {createAvatarMaterialKit} from './avatar-materials.js';
 import {createTreeMaterials,crownGeometry} from './tree-art.js';
 import {COVER_TYPES,coverVariant,grassTuft,litterLeaf,shrubLeaf} from './grass-models.js';
 import {buildBushVisuals} from './bush-models.js';
@@ -69,7 +70,8 @@ const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-perform
 const hemisphere=new T.HemisphereLight(0xb2c4d1,0x51463b,1.65);scene.add(hemisphere);
 const sun=new T.DirectionalLight(0xe5d9c1,1.9);sun.position.set(-34,55,-22);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-25;sun.shadow.camera.right=25;sun.shadow.camera.top=25;sun.shadow.camera.bottom=-25;sun.shadow.camera.near=1;sun.shadow.camera.far=120;sun.shadow.normalBias=.025;sun.shadow.bias=-.00010;scene.add(sun,sun.target);
 let graphicsQuality=readQuality(saveStorage),outdoorEnvironment=null;
-function syncGraphics(){if(graphicsQuality!=='low'&&!outdoorEnvironment)outdoorEnvironment=createOutdoorEnvironment(T,renderer);const q=applyQuality({T,renderer,scene,sun,quality:graphicsQuality,environment:outdoorEnvironment,dpr:devicePixelRatio,width:innerWidth,height:innerHeight});document.getElementById('quality').textContent='Quality: '+q.label;}
+const avatarMaterials=createAvatarMaterialKit(T);
+function syncGraphics(){if(graphicsQuality!=='low'&&!outdoorEnvironment)outdoorEnvironment=createOutdoorEnvironment(T,renderer);const q=applyQuality({T,renderer,scene,sun,quality:graphicsQuality,environment:outdoorEnvironment,dpr:devicePixelRatio,width:innerWidth,height:innerHeight});avatarMaterials.setQuality(graphicsQuality,renderer.capabilities.getMaxAnisotropy());document.getElementById('quality').textContent='Quality: '+q.label;}
 syncGraphics();
 // Damp soil, moss, dead grass and weathered paths blended in world space.
 function colorAt(x,z,y){
@@ -425,12 +427,13 @@ async function loadPlayerAvatar(url){
  const holder=new T.Group();
  model.position.set(-center.x*fit,-box.min.y*fit,-center.z*fit);
  model.scale.setScalar(fit);
- model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ // Only the inspected animated Field Scout atlas receives new microdetail.
+ avatarMaterials.register(model,gltf.animations.length?'field-scout':'fallback',graphicsQuality,renderer.capabilities.getMaxAnisotropy());
  holder.add(model);
- if(activeAvatar)player.remove(activeAvatar);
+ if(activeAvatar){for(const child of activeAvatar.children)avatarMaterials.forget(child);player.remove(activeAvatar);}
  player.add(holder);activeAvatar=holder;
  body.visible=head.visible=pack.visible=false;
- if(gltf.animations.length){const props={};avatarController=createAvatarController(model,gltf.animations,props);const loader=new GLTFLoader();for(const [id,file] of Object.entries({axe:'hatchet',pickaxe:'pickaxe',wood:'wood',berries:'berries'})){loader.loadAsync('./assets/'+file+'.glb').then(g=>{props[id]=g.scene;g.scene.traverse(o=>{if(o.isMesh)o.castShadow=true;});}).catch(e=>console.warn('Held item unavailable',id,e));}}
+ if(gltf.animations.length){const props={};avatarController=createAvatarController(model,gltf.animations,props);const loader=new GLTFLoader();for(const [id,file] of Object.entries({axe:'hatchet',pickaxe:'pickaxe',wood:'wood',berries:'berries'})){loader.loadAsync('./assets/'+file+'.glb').then(g=>{avatarMaterials.register(g.scene,'held-prop',graphicsQuality,renderer.capabilities.getMaxAnisotropy());props[id]=g.scene;}).catch(e=>console.warn('Held item unavailable',id,e));}}
 }
 const playerAsset='./assets/makabayan_character_v1.0.glb';
 loadPlayerAvatar(playerAsset).catch(e=>{console.warn('Animated character unavailable',e);return loadPlayerAvatar('./assets/character_medieval_arms_down.glb');}).catch(e=>console.warn('Using placeholder',e));
@@ -1119,7 +1122,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.77';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.78';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
