@@ -5,7 +5,7 @@ import {createAutomaticDoors,selectPushedDoor} from './automatic-doors.js';
 import {travelSpeed} from './locomotion.js';
 import {buildTreeVisuals,treeDimensions} from './tree-models.js';
 import {createTreeMaterials,crownGeometry} from './tree-art.js';
-import {grassTuft} from './grass-models.js';
+import {COVER_TYPES,coverVariant,grassTuft,litterLeaf,shrubLeaf} from './grass-models.js';
 import {buildBushVisuals} from './bush-models.js';
 import {inventory,createInventory} from './inventory.js';
 import {GREEN_ZONES,isGreen,zoneLayout,selectZone,zoneExpired,GREEN_RESET_MS,GREEN_SIZE,LEGACY_GREEN_SIZE,zoneConfigFor,zoneLootPreview,MATERIAL_NODES,GREEN_REVISION} from './green-zones.js';
@@ -235,10 +235,9 @@ for(let g=0;g<grouped.length;g++){
  mesh.castShadow=true;mesh.receiveShadow=true;mesh.computeBoundingSphere();scene.add(mesh);
 }
 // Pointed, creased leaf geometry (base at origin, tip along +Y).
-const leafGeo=new T.BufferGeometry();
-leafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.46,.35,0,-.32,.72,0,0,1,0,.32,.72,0,.46,.35,0,0,.48,.14],3));
-leafGeo.setIndex([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0,6]);leafGeo.computeVertexNormals();
-const leafMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.88,side:T.DoubleSide,flatShading:false});
+const leafGeo=new T.BufferGeometry(),shrubLeafData=shrubLeaf();
+leafGeo.setAttribute('position',new T.Float32BufferAttribute(shrubLeafData.positions,3));leafGeo.setAttribute('color',new T.Float32BufferAttribute(shrubLeafData.colors,3));leafGeo.setIndex(shrubLeafData.indices);leafGeo.computeVertexNormals();
+const leafMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.84,side:T.DoubleSide,flatShading:false});
 // Dense cutout crown lobes use two shared materials, one geometry, and
 // per-instance tint/shape. Every lobe retains the original harvest node link.
 const crownGeo=crownGeometry(T);
@@ -327,7 +326,7 @@ const bushLeafMesh=new T.InstancedMesh(leafGeo,leafMat,bushVisual.leaves.length)
 bushVisual.leaves.forEach((p,i)=>{
  dummy.position.fromArray(p.root);axisVec.fromArray(p.dir).normalize();
  dummy.quaternion.setFromUnitVectors(upAxis,axisVec);dummy.rotateY(p.roll);
- dummy.scale.set(p.width,p.length,p.width);dummy.updateMatrix();
+ dummy.scale.set(p.width*1.22,p.length*1.10,p.width);dummy.updateMatrix();
  bushLeafMesh.setMatrixAt(i,dummy.matrix);bushLeafMesh.setColorAt(i,new T.Color(p.color));
 });
 bushLeafMesh.receiveShadow=true;bushLeafMesh.computeBoundingSphere();scene.add(bushLeafMesh);
@@ -398,12 +397,12 @@ for(let kind=0;kind<3;kind++){
 }
 
 
-for(let i=0;i<(away?(zoneId==='mountains'?180:350):1250);i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<SPAWN_CLEAR||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.25+rand()*.75;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0x363d30,0x292f28,0x45493a,0x30382e])})}
+for(let i=0;i<(away?(zoneId==='mountains'?180:350):1250);i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<SPAWN_CLEAR||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.25+rand()*.75;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0xc9d0b6,0xb6bfaa,0xdfd6b1,0xc1cdb1])})}
 const grassBatches=[];
 const grassMaterial=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:T.DoubleSide,roughness:1});
-for(let variant=0;variant<3;variant++){
+for(let variant=0;variant<COVER_TYPES.length;variant++){
  const data=grassTuft(variant),geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(data.positions,3));geo.setAttribute('color',new T.Float32BufferAttribute(data.colors,3));geo.computeVertexNormals();
- const group=grass.filter((p,i)=>i%3===variant);if(group.length)grassBatches.push({mesh:batch(geo,grassMaterial,group,false),group});
+ const group=grass.filter((p,i)=>coverVariant(zoneId,i,SEED)===variant);if(group.length)grassBatches.push({mesh:batch(geo,grassMaterial,group,false),group});
 }
 // Sparse ground litter, independent from resource generation and collision.
 const litter=[],gravel=[],detailRand=random(SEED+851);
@@ -415,7 +414,8 @@ for(let i=0;i<430;i++){
  else if(road(x,z)>.55)litter.push({x,y:y+.024,z,sx:sz*1.4,sy:.012,sz:sz*.5,ry:a,color:[0x65513d,0x867052,0x544a35,0x5c6043][i%4]});
 }
 const groundGravelMesh=batch(rockShape(ROCK_STYLES[3],SEED+991),angularStone,gravel.map(p=>({x:p.x,y:p.y,z:p.z,sx:p.sx,sy:p.sy,sz:p.sz,ry:p.ry})),false);
-const groundLitterMesh=batch(new T.IcosahedronGeometry(1,0),leaves,litter,false);
+const litterData=litterLeaf(),litterGeo=new T.BufferGeometry();litterGeo.setAttribute('position',new T.Float32BufferAttribute(litterData.positions,3));litterGeo.setIndex(litterData.indices);litterGeo.computeVertexNormals();
+const groundLitterMesh=batch(litterGeo,new T.MeshStandardMaterial({color:0xffffff,roughness:1,side:T.DoubleSide}),litter,false);
 const player=new T.Group();scene.add(player);
 const body=new T.Mesh(new T.CapsuleGeometry(.29,.70,4,8),new T.MeshStandardMaterial({color:0x9a805b,roughness:.8}));body.position.y=.8;body.castShadow=true;player.add(body);
 const head=new T.Mesh(new T.SphereGeometry(.23,12,8),new T.MeshStandardMaterial({color:0xb89573}));head.position.y=1.53;head.castShadow=true;player.add(head);
@@ -1135,7 +1135,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.73';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.74';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
