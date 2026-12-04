@@ -23,6 +23,7 @@ import {mountBenchUI} from './bench-ui.js';
 import {mountStationUI} from './station-ui.js';
 import {createWoodlandArt} from './woodland-art.js';
 import {createCrowVisits,deerStep} from './wildlife.js';
+import {createDeerRig} from './deer-animation.js';
 import {createNeeds,BERRY_REGROW_SECONDS} from './survival.js';
 import {craftQueue} from './craft-queue.js';
 import {restoreCart,mountCartUI,cartRewardPlanFor} from './caravan.js';
@@ -729,25 +730,35 @@ async function loadDeerAppearance(){
   oriented.rotation.y=-Math.PI/2;oriented.updateMatrixWorld(true);
   const bounds=new T.Box3().setFromObject(oriented),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
   if(!Number.isFinite(size.x+size.y+size.z)||Math.min(size.x,size.y,size.z)<=0)throw Error('Invalid deer bounds');
-  const scale=Math.min(1.56/size.y,1.70/size.z,.85/size.x),template=new T.Group();
-  oriented.scale.setScalar(scale);oriented.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);template.add(oriented);
-  template.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-  for(const n of deerNodes){
-   // Keep root identity, position, heading and visibility even if the animal was depleted during loading.
-   const root=n.model;root.clear();root.userData.legs=[];root.add(template.clone(true));root.visible=n.ripe;
+  const scale=Math.min(1.56/size.y,1.70/size.z,.85/size.x);
+  // Build separate bone hierarchies, shared immutable skin geometry and materials.
+  // Prepare all replacements first; keep procedural fallback if rig construction fails.
+  const replacements=deerNodes.map(n=>{
+   const rig=createDeerRig(T,gltf.scene),fit=new T.Group();fit.rotation.y=-Math.PI/2;
+   fit.scale.setScalar(scale);fit.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);fit.add(rig.root);return {n,rig,fit};
+  });
+  for(const {n,rig,fit} of replacements){
+   const root=n.model;root.clear();root.userData.legs=[];root.add(fit);root.visible=n.ripe;n.deerRig=rig;
   }
  }catch(error){console.warn('Deer GLB failed; using procedural fallback',error);}
 }
-void loadDeerAppearance();
+if(deerNodes.length)void loadDeerAppearance();
 const crowVisits=createCrowVisits(Math.random);
 for(let i=0;i<5;i++){const bird=woodlandArt.crow(i===4);scene.add(bird.root);bird.root.visible=false;bird.phase=i*.67;bird.index=i;crows.push(bird);}
 function nearPump(){return landmarks.pump&&Math.hypot(player.position.x-landmarks.pump.x,player.position.z-landmarks.pump.z)<1.4;}
 function nearCart(){return caravan&&resourceDistance(caravan,player.position)<1.45;}
 function updateWildlife(t,dt){
  const deerOpen=(x,z)=>openAt(x,z)&&Math.abs(x)<HALF-1&&Math.abs(z)<HALF-1&&!building.floors.has(tileAt(Math.floor(x),Math.floor(z)).key);
- for(const n of deerNodes){if(!n.ripe)continue;const result=deerStep(n,player.position,dt,t,deerOpen);if(result.moving){const delta=result.angle-n.model.rotation.y;n.model.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*14);}const stride=result.fleeing?15:5,amplitude=result.moving?(result.fleeing?.58:.24):0;
-  for(let j=0;j<(n.model.userData.legs||[]).length;j++)n.model.userData.legs[j].rotation.x=Math.sin(t*stride+(j===0||j===3?0:Math.PI))*amplitude;
-  n.model.position.set(n.x,height(n.x,n.z)+(result.moving?Math.abs(Math.sin(t*stride))*(result.fleeing?.08:.025):0),n.z);
+ for(const n of deerNodes){if(!n.ripe)continue;const ox=n.x,oz=n.z,result=deerStep(n,player.position,dt,t,deerOpen);if(result.moving){const delta=result.angle-n.model.rotation.y;n.model.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*14));}
+  const speed=dt>0?Math.hypot(n.x-ox,n.z-oz)/dt:0;
+  if(n.deerRig){
+   n.model.position.set(n.x,terrainSurface(n.x,n.z,height),n.z);
+   n.deerRig.update({dt,speed,fleeing:result.fleeing,terrain:(x,z)=>terrainSurface(x,z,height)});
+  }else{
+   const stride=result.fleeing?15:5,amplitude=result.moving?(result.fleeing?.58:.24):0;
+   for(let j=0;j<(n.model.userData.legs||[]).length;j++)n.model.userData.legs[j].rotation.x=Math.sin(t*stride+(j===0||j===3?0:Math.PI))*amplitude;
+   n.model.position.set(n.x,height(n.x,n.z)+(result.moving?Math.abs(Math.sin(t*stride))*(result.fleeing?.08:.025):0),n.z);
+  }
  }
  const visit=crowVisits.update(t);
  for(const bird of crows){const show=!!visit&&(bird.index<visit.count||(bird.index===4&&visit.white));bird.root.visible=show;if(!show)continue;
@@ -1123,7 +1134,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.0';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.1';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
