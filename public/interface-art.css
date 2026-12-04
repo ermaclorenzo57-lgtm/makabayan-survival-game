@@ -193,3 +193,19 @@ button:disabled { cursor:default; }
 body.building-mode #field-actions{display:none}
 @media(pointer:coarse){#field-actions{right:16px;bottom:max(36px,env(safe-area-inset-bottom));gap:5px;max-width:calc(100vw - 32px)}#field-actions #gather,#field-actions #attack-action{min-height:58px;padding:9px 10px}#attack-action kbd{display:none}}
 @media(max-width:480px){#field-actions #attack-action,#field-actions #gather{font-size:11px;gap:4px;padding:8px}#field-actions #gather svg,#attack-action svg{width:20px;height:20px}}
+
+/* A compact cinematic dialogue leaves the actual 3D courtyard visible. */
+#varkhen-trial{position:fixed;inset:auto 0 max(18px,env(safe-area-inset-bottom));margin:0 auto;width:min(580px,calc(100vw - 24px));max-height:45vh;overflow:auto;padding:14px 18px;color:#eee2c9;border:1px solid #b79a65;border-radius:10px;background:linear-gradient(160deg,#252e29f7,#151b19f8);box-shadow:0 8px 40px #000a}
+#varkhen-trial::backdrop{background:linear-gradient(0deg,#090e0daa,transparent 65%)}
+#varkhen-trial header h2{margin:3px 0;font:700 20px Georgia,serif;color:#e2c38c}
+.trial-kicker{font-size:10px;letter-spacing:1.6px;color:#c2a674}
+#varkhen-trial p{margin:8px 0;line-height:1.45}
+.trial-status{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#cdbb99}
+#trial-rune{font:700 22px Georgia,serif;color:#ead5a1}
+#trial-feedback{min-height:1.2em;font-size:12px;color:#a9c9a1}
+#trial-choices,#varkhen-trial footer{display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap}
+#trial-choices{justify-content:center;margin-bottom:10px}
+#trial-choices[hidden],#trial-begin[hidden],#trial-rune[hidden]{display:none}
+#trial-choices button{flex:1;min-height:44px;border-color:#978365;color:#f1ddab}
+#trial-begin{background:#4d6548;border-color:#b3c797}
+@media(max-height:480px){#varkhen-trial{max-height:58vh;padding:8px 12px;bottom:6px}#varkhen-trial p{margin:4px 0}#varkhen-trial header h2{font-size:16px}}

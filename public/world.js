@@ -1,3 +1,4 @@
+import {mountWardTrial} from './varkhen-trial.js';
 import {canPlayAttack,playEquippedAttack} from './attack-control.js';
 import {createSwordPreviewProps,isSwordPreviewClip,previewSwordId} from './sword-preview.js';
 import {varkhenClips} from './varkhen-clips.js';
@@ -917,13 +918,15 @@ function message(s){gatherToast.textContent=s;gatherToast.hidden=false;toastUnti
 function setAuto(value){if(value&&knight){message('No gathering in the citadel');return;}if(value&&restState)return;auto=value;path=[];if(value){movementMode='run';facingLocked=false;syncMovement();}autoButton.setAttribute('aria-pressed',String(auto));autoButton.querySelector('span').textContent=auto?'AUTO ON':'AUTO';}
 autoButton.addEventListener('click',()=>{if(buildMode)return;keys.clear();setAuto(!auto);});
 document.addEventListener('inventory-open',()=>setAuto(false));document.addEventListener('crafting-open',()=>setAuto(false));
+let trialZoom=null;
+ const wardTrial=mountWardTrial(document,{onOpen(){keys.clear();setAuto(false);previewPose=null;trialZoom=zoom;zoom=4.8;resize();},onClose(){knightArea?.finishWard();keys.clear();if(trialZoom!==null){zoom=trialZoom;trialZoom=null;resize();}},onRune(rune){if(rune)knightArea?.setWard(rune);else knightArea?.finishWard();}});
 function updateGather(){
  syncAttack();
  if(restState){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=restState.mode==='wake';gatherLabel.textContent=restState.mode==='wake'?'Waking…':'Stand / Wake';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  if(buildMode){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;refreshBuild();return;}
  if(needs.defeated()){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;return;}
  if(avatarController?.busy&&!(avatarController.equipping&&farmingTool()&&!away)){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=true;gatherLabel.textContent='Finishing interaction…';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
- if(knight){farmOutline.visible=false;const near=knightArea.near(player.position);gatherButton.hidden=!near;gatherButton.disabled=!near;gatherLabel.textContent='Speak to Varkhen';gatherButton.setAttribute('aria-label','Speak to Varkhen');return;}
+ if(knight){farmOutline.visible=false;const near=knightArea.near(player.position);gatherButton.hidden=!near;gatherButton.disabled=!near;gatherLabel.textContent='Varkhen’s Trial';gatherButton.setAttribute('aria-label','Speak to Varkhen and begin the trial');return;}
  const loot=nearbyLoot();if(loot){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=loot.storage.snapshot().some(Boolean)?'Open supply chest':'Inspect empty chest';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  const action=farmingAction();if(action){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=action.label;gatherButton.setAttribute('aria-label',action.label);if(action.kind==='refill')farmOutline.visible=false;else highlightFarm(action.target,action.kind==='blocked'?0xc07863:0xa9c38b);return;}
  farmOutline.visible=false;
@@ -940,7 +943,7 @@ function updateGather(){
 function pickup(){
  if(restState){stopRest();return;}
  if(modalOpen()||buildMode||needs.defeated())return;
- if(knight){if(knightArea.near(player.position))message('Varkhen: Welcome to the Oathkeeper Citadel. Here, discipline is our oath.');return;}
+ if(knight){if(knightArea.near(player.position)){if(avatarController?.busy){message('Finish current interaction first');return;}if(!knightArea.loaded){message('Varkhen is still loading');return;}wardTrial.openTrial();}return;}
  if(avatarController?.busy){if(avatarController.equipping&&farmingTool()&&!away)avatarController.cancel();else{if(!auto)message('Finish current interaction first');return;}}
  previewPose=null;
  const now=performance.now();if(now-lastHarvest<650){if(!auto&&farmingTool())message('Ready shortly');return;}
@@ -1152,7 +1155,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.6';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.7';
 document.getElementById('zone-budget').textContent=knight?'Oathkeeper Order • Safe settlement':away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
@@ -1176,7 +1179,7 @@ function frame(now=performance.now()){requestAnimationFrame(frame);const dt=Math
  if(restState&&(dir.lengthSq()||keys.has('q')||keys.has('r'))){stopRest();keys.clear();}
  if(restState?.mode==='wake'){restState.remaining-=dt;if(restState.remaining<=0)finishRest();}
  autoStep(dt);
- focus.lerp(buildMode?buildFocus:player.position,1-Math.exp(-dt*8));desired.copy(focus).add(offset);camera.position.copy(desired);camera.lookAt(focus);
+ focus.lerp(buildMode?buildFocus:wardTrial.open?desired.set(player.position.x*.5,player.position.y+.55,(player.position.z-10.5)*.5):player.position,1-Math.exp(-dt*8));desired.copy(focus).add(offset);camera.position.copy(desired);camera.lookAt(focus);
  if(clock.elapsedTime-lastCraftTick>=.2){lastCraftTick=clock.elapsedTime;if(craftQueue.snapshot())updateCrafting();let changed=false;for(const b of building.benches.values())if(b.processor.tick())changed=true;benchUI.render();stationUI.render();if(changed)saveNow();}
  if(!modalOpen()&&!buildMode&&document.visibilityState!=='hidden')needs.advance(dt,restState?.mode);
  if(needs.defeated()&&!wasDefeated){if(restState)finishRest();keys.clear();setAuto(false);previewPose=null;avatarController?.cancel();message('Character defeated — recover without losing supplies');refreshNeeds();saveNow();}wasDefeated=needs.defeated();

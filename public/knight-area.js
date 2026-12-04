@@ -111,7 +111,14 @@ export function buildKnightArea(T,scene){
  const commander=new T.Group();commander.position.set(COMMANDER.x,y0,COMMANDER.z);root.add(commander);
  // A clear label remains even if model loading fails; no substitute character.
  const c=document.createElement('canvas');c.width=512;c.height=112;const ctx=c.getContext('2d');ctx.fillStyle='#1b221fe8';ctx.fillRect(0,0,512,112);ctx.strokeStyle='#c4a46d';ctx.lineWidth=5;ctx.strokeRect(4,4,504,104);ctx.textAlign='center';ctx.fillStyle='#e5c98c';ctx.font='bold 40px serif';ctx.fillText('VARKHEN',256,48);ctx.fillStyle='#e5ddc9';ctx.font='24px serif';ctx.fillText('THE DARK KNIGHT',256,86);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const label=new T.Sprite(new T.SpriteMaterial({map:tex,depthWrite:false}));label.scale.set(2.85,.62,1);label.position.y=2.45;commander.add(label);
- let mixer=null,loaded=false;
+ let mixer=null,loaded=false,idleAction=null,castAction=null,castRemaining=0;
+ const ward=new T.Group();ward.visible=false;ward.position.set(COMMANDER.x,y0+.05,COMMANDER.z+1.3);root.add(ward);
+ const wardMaterial=new T.MeshStandardMaterial({color:0xe6bd73,emissive:0xe6bd73,emissiveIntensity:.85,transparent:true,opacity:.8,depthWrite:false});
+ for(const r of [1.05,1.33]){const ring=new T.Mesh(new T.TorusGeometry(r,.018,6,48),wardMaterial);ring.rotation.x=-Math.PI/2;ward.add(ring);}
+ const crystal=new T.Mesh(new T.OctahedronGeometry(.26),wardMaterial);crystal.position.y=.95;ward.add(crystal);
+ let wardTime=0;
+ function setWard(rune){ward.visible=Boolean(rune);if(!rune)return;wardMaterial.color.setHex(rune.color);wardMaterial.emissive.setHex(rune.color);wardTime=0;if(castAction){idleAction?.fadeOut(.18);castAction.stopFading().reset().setEffectiveWeight(1).fadeIn(.18).play();castRemaining=castAction.getClip().duration;}}
+ function finishWard(){ward.visible=false;castRemaining=0;if(castAction)castAction.stop();if(idleAction)idleAction.stopFading().reset().setEffectiveWeight(1).play();}
  async function load(){
   const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js');
   const bytes=new Uint8Array(9215108);let offset=0;
@@ -121,8 +128,8 @@ export function buildKnightArea(T,scene){
   const model=gltf.scene;model.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(model),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
   if(!(size.y>.1)||!Number.isFinite(size.y))throw Error('Knight bounds invalid');const fit=new T.Group(),scale=1.85/size.y;fit.scale.setScalar(scale);fit.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);fit.add(model);commander.add(fit);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.isSkinnedMesh)o.frustumCulled=false;}});
-  const idle=gltf.animations.find(a=>a.name==='Idle');if(idle){mixer=new T.AnimationMixer(model);mixer.clipAction(idle).play();}loaded=true;
+  const idle=gltf.animations.find(a=>a.name==='Idle'),cast=gltf.animations.find(a=>a.name==='Cast_Spell');if(idle){mixer=new T.AnimationMixer(model);idleAction=mixer.clipAction(idle);idleAction.play();if(cast){castAction=mixer.clipAction(cast);castAction.setLoop(T.LoopOnce,1);castAction.clampWhenFinished=true;}}loaded=true;
  }
  load().catch(e=>{console.warn('Varkhen model unavailable',e);ctx.fillStyle='#1b221f';ctx.fillRect(8,62,496,42);ctx.fillStyle='#e5ddc9';ctx.font='24px serif';ctx.fillText('MODEL UNAVAILABLE',256,86);tex.needsUpdate=true;});
- return {update(dt){if(mixer)mixer.update(dt);},near(p){return Math.hypot(p.x-COMMANDER.x,p.z-COMMANDER.z)<2.6;},get loaded(){return loaded;}};
+ return {setWard,finishWard,update(dt){if(mixer)mixer.update(dt);if(castRemaining>0){castRemaining-=dt;if(castRemaining<=0){castAction.stop();idleAction.stopFading().reset().setEffectiveWeight(1).play();}}if(ward.visible){wardTime+=dt;crystal.rotation.y=wardTime*.85;crystal.position.y=.95+Math.sin(wardTime*2)*.08;wardMaterial.emissiveIntensity=.7+.25*Math.sin(wardTime*2);}},near(p){return Math.hypot(p.x-COMMANDER.x,p.z-COMMANDER.z)<2.6;},get loaded(){return loaded;}};
 }
