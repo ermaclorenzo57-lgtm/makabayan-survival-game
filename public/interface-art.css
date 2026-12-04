@@ -1,0 +1,183 @@
+/* Makabayan v0.1.79 — original dark-fantasy interface, loaded after legacy layout.
+   No changes to interaction hit targets, IDs, game state, or inventory capacity. */
+:root {
+  --ui-ink:#111815; --ui-panel:#202b25; --ui-edge:#806f51;
+  --ui-gold:#d9bd82; --ui-text:#f3ead8; --ui-muted:#bdb9a7;
+  --ui-good:#bfdca0; --ui-warn:#efb1a0;
+}
+:is(#bag-panel,#craft-panel,#chest-panel,#bench-panel,#station-panel,#caravan-panel) {
+  color:var(--ui-text);
+  border:1px solid var(--ui-edge);
+  border-radius:9px;
+  background:radial-gradient(ellipse at 28% 0%,#354238 0%,transparent 55%),
+    repeating-linear-gradient(115deg,#ffffff03 0px,#ffffff03 1px,transparent 1px,transparent 7px),
+    linear-gradient(145deg,#26332a,#151d19 70%);
+  box-shadow:0 22px 60px #000b,inset 0 0 0 3px #111916,inset 0 0 0 4px #76644755;
+  overscroll-behavior:contain; scrollbar-color:#8c7a56 #17201b;
+}
+:is(#bag-panel,#craft-panel,#chest-panel,#bench-panel,#station-panel,#caravan-panel)::backdrop {
+  background:rgba(8,13,11,.78);
+}
+.bag-header {
+  background:linear-gradient(110deg,#29352c,#1b251f 72%);
+  border-bottom:1px solid #9c8359;
+  box-shadow:0 3px 8px #0005,inset 0 -3px #131b17;
+}
+.bag-header h2 { color:#f0d9a8; letter-spacing:.04em; }
+.bag-kicker { color:#b5ad96; letter-spacing:.15em; }
+.bag-header>button { flex:none; width:44px; height:44px; padding:0; font-size:25px; line-height:1; }
+.bag-section-title { color:#e5cc97; letter-spacing:.04em; }
+.bag-footer { border-top-color:#6f6048; color:var(--ui-muted); background:#111b1655; }
+.bag-details,.recipe-card,.bench-production {
+  background:radial-gradient(ellipse at 50% 8%,#344236,#1b251f 65%);
+  border:1px solid #70664d;
+  box-shadow:inset 0 0 0 3px #17201b,inset 0 0 0 4px #9c86562b;
+  border-radius:7px;
+}
+.bag-details { justify-content:flex-start; }
+#bag-item-title { color:#f1d7a3; line-height:1.25; }
+#bag-item-info,#bag-item-use,.recipe-meta { color:#d1d5c1; }
+#bag-item-lore,.recipe-lore { color:#e1d3b8; }
+#bag-lore { border-color:#71664b; }
+#bag-item-category { color:#e0c78e; }
+#bag-detail-icon:not([hidden]),.recipe-icon {
+  position:relative;
+  background:radial-gradient(ellipse,#9c88572b,transparent 70%);
+  border:none; box-shadow:none;
+}
+#bag-grid,.chest-grid { gap:6px; }
+.bag-slot,.recipe-tile,.quick-slot {
+  --slot-rim:#655b45; --slot-accent:#928b74;
+  border:1px solid var(--slot-rim);
+  background:radial-gradient(ellipse at 50% 32%,#2c3930,#17211b 75%);
+  border-radius:5px;
+  box-shadow:inset 0 0 0 2px #101a15,inset 0 0 0 3px #a38a5b21;
+}
+.bag-slot.occupied,.recipe-tile:has(.recipe-tile-icon img),.quick-slot:has(.quick-art img) {
+  background:radial-gradient(ellipse at 50% 30%,#455346,#243229 56%,#18221d);
+  box-shadow:inset 0 0 0 2px #141f19,inset 0 -3px var(--slot-accent);
+}
+:is(.bag-slot,.recipe-tile,.quick-slot):has([data-tier="1"] img) { --slot-accent:#a9acaa; }
+:is(.bag-slot,.recipe-tile,.quick-slot):has([data-tier="2"] img) { --slot-accent:#89b773; }
+:is(.bag-slot,.recipe-tile,.quick-slot):has([data-tier="3"] img) { --slot-accent:#83b6df; }
+.bag-slot::before,.recipe-tile::before {
+  content:""; position:absolute; inset:3px; pointer-events:none;
+  background:linear-gradient(#c7ae7855,#c7ae7855) top left/9px 1px no-repeat,
+    linear-gradient(#c7ae7855,#c7ae7855) top left/1px 9px no-repeat,
+    linear-gradient(#c7ae7855,#c7ae7855) bottom right/9px 1px no-repeat,
+    linear-gradient(#c7ae7855,#c7ae7855) bottom right/1px 9px no-repeat;
+}
+.recipe-tile { position:relative; overflow:hidden; }
+.slot-resource,.quick-art,.recipe-tile-icon,.held-icon,.bag-hand-art,.ingredient-icon,.atlas-item [data-tier] {
+  box-shadow:none;
+}
+.bag-slot .slot-resource { inset:10px 8px 32%; }
+.bag-slot .slot-resource img,.quick-art img,.recipe-tile-icon img,.held-icon img,.ingredient-icon img {
+  filter:drop-shadow(0 2px 2px #0009);
+}
+.bag-slot.occupied .slot-name,.bag-slot.occupied:has(.slot-quantity:not(:empty)) .slot-name {
+  position:absolute; bottom:4px; left:3px; right:3px; padding:0; margin:0;
+  max-width:none; min-width:0; color:#f3ead9;
+  font-size:clamp(9px,1.05vw,12px); font-weight:550; line-height:1.15;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  overflow:hidden; overflow-wrap:anywhere; text-shadow:0 1px 2px #000;
+}
+.bag-slot .slot-quantity {
+  top:4px; right:4px; bottom:auto; z-index:1;
+  color:#fff0cd; background:#0f1914e8; border:1px solid #8a78566e;
+  border-radius:3px; font-size:clamp(10px,1vw,13px); line-height:1.1;
+  padding:2px 3px; font-variant-numeric:tabular-nums; text-shadow:0 1px #000;
+}
+.bag-slot .slot-quantity:empty { display:none; }
+.bag-slot .slot-durability { top:auto; bottom:29%; left:7px; right:7px; height:5px; z-index:1; }
+.bag-slot:has(.slot-quantity:not(:empty)) .slot-resource { top:15px; }
+.bag-slot[aria-pressed=true],.recipe-tile[aria-pressed=true] {
+  border-color:#e6c986; background:radial-gradient(ellipse at 50% 28%,#53654a,#293a2c 72%);
+  box-shadow:inset 0 0 0 2px #c9a969,inset 0 -4px var(--slot-accent);
+}
+.bag-slot.drag-target,#chest-panel .bag-slot.drag-target,#bag-hand-drop.drag-target {
+  border-color:#b8e49b; box-shadow:inset 0 0 0 2px #b8e49b;
+}
+.bag-slot.drag-source { opacity:.45; }
+#bag-hand-drop { background:linear-gradient(110deg,#344331,#1b2a21); border-color:#b29c71; }
+#bag-hand-drop .bag-hand-label { color:#e3dfce; }
+#bag-hold,#bag-place,#bag-consume,.craft-action,#station-collect,#build-place:not(.destroy-action),#build-context-action {
+  color:#f3f2df; background:linear-gradient(#4d6640,#31482e); border-color:#9aaf76;
+}
+#bag-hold:disabled,.craft-action:disabled,#station-collect:disabled {
+  background:#242b25; color:#b0ad9d; border-color:#655e4b;
+}
+.bag-destroy-actions button { background:#4c302a; border-color:#a56a5b; color:#ffd1c5; }
+#craft-filters { background:#17221c99; border-bottom-color:#75654b; }
+#craft-filters button[aria-pressed=true] { background:#485b3e; color:#f1e2b7; border-color:#c4ab75; }
+#craft-recipes { gap:6px; scrollbar-color:#8c7a56 #17201b; }
+.recipe-tile-name { color:#ede4d3; font-size:11px; line-height:1.14; }
+.recipe-tile-state { color:#d8c19e; font-weight:650; font-size:10px; }
+.recipe-tile[data-state=crafted] .recipe-tile-state { color:#d2edb2; }
+.recipe-tile[data-state=locked] .recipe-tile-state { color:#f0b4a9; }
+.recipe-tile[data-state=busy] .recipe-tile-state { color:#ead39a; }
+.recipe-tile[data-state=full] .recipe-tile-state { color:#f1bd8e; }
+.recipe-ingredients>div { background:#1a281f; border-color:#72674c; }
+.recipe-ingredients>div[data-ready=true] { color:#d0e7b9; border-color:#749260; }
+.recipe-ingredients>div[data-ready=false] { color:#f2b4a5; border-color:#a46b59; }
+#craft-job,.caravan-phase { background:#293b2e; border-color:#8e9d70; }
+#bag-toggle,#craft-toggle,#build-toggle,#auto-gather,#gather,#quick-controls #held-item {
+  background:linear-gradient(145deg,#394638,#1b2920 72%);
+  border-color:#b09a70; border-radius:8px;
+  box-shadow:0 3px 10px #0008,inset 0 0 0 2px #162119,inset 0 0 0 3px #c5ab7140;
+}
+#bag-toggle .bag-ui-art { width:35px; height:35px; display:block; object-fit:contain; }
+#quick-controls #held-item:not(.is-empty),#auto-gather[aria-pressed=true],#build-toggle[aria-pressed=true] {
+  border-color:#ddc689; background:linear-gradient(#4b6340,#293e2b);
+}
+.quick-count:not(:empty) {
+  color:#fff0d3; background:#101a15db; border-radius:3px; padding:1px 3px;
+  font-weight:bold; font-variant-numeric:tabular-nums;
+}
+#survival-hud,#world-time,#movement-controls,#build-panel,#build-context {
+  background:linear-gradient(140deg,#293a2eea,#15211bf5);
+  border-color:#a18a61; border-radius:7px;
+  box-shadow:0 3px 10px #0007,inset 0 0 0 2px #101a1466;
+}
+.need-row { color:#eee2cd; }
+.need-row progress,#craft-job-progress,#bench-progress,#caravan-progress {
+  appearance:auto; accent-color:#a9c385;
+}
+.need-row.health progress { accent-color:#ca8174; }
+.need-row.hunger progress { accent-color:#d3b36e; }
+.need-row.thirst progress { accent-color:#80bbcf; }
+#map { border-color:#c1aa7c; box-shadow:0 4px 12px #0009,0 0 0 2px #1a271e; }
+#settings button { background:#202c24f0; border-color:#8a7b5a; }
+#settings button[aria-pressed=true] { background:#41553a; border-color:#c1b17b; }
+#build-panel .build-types { flex-flow:row nowrap; }
+#build-panel .build-types button { border-color:#8a7653; }
+#build-panel .build-types button[aria-pressed=true] { background:#4e6241; border-color:#dcc186; }
+#build-panel .build-types [data-build=destroy][aria-pressed=true] { background:#783c34; border-color:#d48372; }
+:where(button):focus-visible { outline:2px solid #f0d28b; outline-offset:2px; }
+button:disabled { cursor:default; }
+@media(max-width:620px) and (orientation:portrait) {
+  .bag-content,.chest-content { gap:12px; padding:12px; }
+  #bag-grid,.chest-grid { gap:4px; }
+  .chest-grid .bag-slot { max-height:none; min-height:68px; }
+  .bag-slot .slot-resource { inset:9px 4px 32%; }
+  .bag-slot:has(.slot-quantity:not(:empty)) .slot-resource { top:13px; }
+  .bag-slot.occupied .slot-name,.bag-slot.occupied:has(.slot-quantity:not(:empty)) .slot-name { font-size:9px; }
+  .bag-slot .slot-quantity { font-size:10px; top:3px; right:3px; }
+  .recipe-tile-name { font-size:10px; }
+}
+@media(max-height:550px) and (orientation:landscape) {
+  .chest-grid .bag-slot { min-height:58px; max-height:none; }
+  .bag-slot .slot-resource { inset:7px 4px 32%; }
+  .bag-slot:has(.slot-quantity:not(:empty)) .slot-resource { top:12px; }
+  .bag-slot .slot-quantity { font-size:9px; padding:1px 2px; top:3px; right:3px; }
+  .bag-slot.occupied .slot-name,.bag-slot.occupied:has(.slot-quantity:not(:empty)) .slot-name { font-size:9px; bottom:3px; }
+  .bag-slot .slot-durability { height:4px; }
+  .recipe-tile-name { font-size:10px; }
+  .bag-header>button { width:40px; height:40px; }
+}
+@media(max-width:550px) {
+  #map { width:94px; height:94px; top:88px; }
+  #bag { top:190px; width:104px; right:6px; }
+  #bag-toggle,#craft-toggle,#build-toggle { width:48px; height:48px; }
+  #bag-toggle .bag-ui-art { width:31px; height:31px; }
+}
