@@ -6,6 +6,7 @@ import {travelSpeed} from './locomotion.js';
 import {buildTreeVisuals,treeDimensions} from './tree-models.js';
 import {materialCount,treeYieldFromSave} from './wood-types.js';
 import {makeRockGeometry,createStoneMaterial} from './resource-art.js';
+import {createPondWater} from './pond-water.js';
 import {createTreeMaterials,crownGeometry} from './tree-art.js';
 import {COVER_TYPES,coverVariant,grassTuft,litterLeaf,shrubLeaf} from './grass-models.js';
 import {buildBushVisuals} from './bush-models.js';
@@ -183,7 +184,7 @@ for(let side=0;side<4;side++){
 const exitGeo=new T.BufferGeometry();exitGeo.setAttribute('position',new T.Float32BufferAttribute(exitVertices,3));
 const exitMark=new T.Mesh(exitGeo,new T.MeshBasicMaterial({color:0xa3ae85,transparent:true,opacity:.7,side:T.DoubleSide,depthWrite:false}));exitMark.renderOrder=8;scene.add(exitMark);
 
-const waterGeo=new T.PlaneGeometry(8,7,1,1);waterGeo.rotateX(-Math.PI/2);const water=new T.Mesh(waterGeo,new T.MeshStandardMaterial({color:0x354e4b,roughness:.32,metalness:.08,transparent:true,opacity:.89}));water.position.set(13,WATER,-13);water.receiveShadow=true;if(!away)scene.add(water);
+const pond=away?null:createPondWater(T,groundGeo,WATER);if(pond)scene.add(pond.mesh);
 const dummy=new T.Object3D(),colliders=[],caravanTiles=new Set();
 function caravanBlocked(x,z,r){for(const key of caravanTiles){const [tx,tz]=key.split(',').map(Number);if(Math.hypot(Math.max(0,Math.abs(x-tx-.5)-.5),Math.max(0,Math.abs(z-tz-.5)-.5))<r)return true;}return false;}
 function batch(geo,mat,transforms,shadow=true){
@@ -978,6 +979,7 @@ function updateLighting(time){
  blend(sun.color,'key');sun.intensity=s.direct;scene.environmentIntensity=scene.environment?s.environment:0;renderer.toneMappingExposure=s.exposure;
  sun.target.position.set(focus.x,0,focus.z);sun.position.set(focus.x+s.x,s.y,focus.z+s.z);
  for(const u of fogUniforms){u.uTime.value=clock.elapsedTime;u.uMistLight.value=s.mist;}
+ pond?.update(clock.elapsedTime,s.direct);
 }
 function updateTimeHUD(time){
  const label='Day '+time.day+' • '+time.phase;
@@ -1116,7 +1118,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.75';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.76';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
