@@ -24,6 +24,7 @@ import {isWeapon} from './crafting-rules.js';
 import {ITEM_NAMES,ITEM_ICONS} from './item-icons.js';
 import {worldTime,lightingAt} from './day-night.js';
 import {readQuality,saveQuality,nextQuality,createOutdoorEnvironment,applyQuality} from './graphics.js';
+import {surfaceWeights,terrainResolution,bakeTerrain,createTerrainMaps} from './terrain-materials.js';
 import {createGameAudio} from './game-audio.js';
 import {createFarm,farmTarget,terrainSurface,tileAt,cropStage,selectFarmTarget} from './farming.js';
 import {FLOOR_NAMES,FLOOR_UPGRADES,MAX_FLOOR_LEVEL,WALL_NAMES,WALL_UPGRADES,MAX_WALL_LEVEL,EDGE_NAMES,edgeUpgradeCost,createBuilding,BUILD_RECIPES,edgeAt,edgeDistance,nearestBuildTarget,overviewZoom,isFurniture,furnitureRotation,furnitureFootprint} from './building.js';
@@ -103,6 +104,20 @@ const pos=groundGeo.attributes.position,cols=[];
 for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),y=height(x,z);pos.setY(i,y);const c=colorAt(x,z,y);cols.push(c.r,c.g,c.b)}
 groundGeo.setAttribute('color',new T.Float32BufferAttribute(cols,3));groundGeo.computeVertexNormals();
 const ground=new T.Mesh(groundGeo,new T.MeshStandardMaterial({vertexColors:true,map:groundGrain,bumpMap:groundGrain,bumpScale:.045,roughness:.94}));ground.receiveShadow=true;scene.add(ground);
+let terrainMaps=null,terrainMapResolution=0;
+function refreshTerrainMaterials(){
+ const resolution=terrainResolution(graphicsQuality,renderer.capabilities.maxTextureSize);
+ if(terrainMaps&&terrainMapResolution===resolution)return;
+ try{
+  const baked=bakeTerrain({size:SIZE,resolution,seed:SEED,weights:(x,z)=>surfaceWeights({zone:zoneId,x,z,road:road(x,z),clearing:clearing(x,z),lake:lake(x,z),noise,fbm})});
+  const maps=createTerrainMaps(T,baked,Math.min(4,renderer.capabilities.getMaxAnisotropy()));
+  const prev=terrainMaps;
+  ground.material.vertexColors=false;ground.material.map=maps.map;ground.material.bumpMap=maps.bumpMap;ground.material.bumpScale=.034;ground.material.roughness=.94;ground.material.needsUpdate=true;
+  terrainMaps=maps;terrainMapResolution=resolution;
+  if(prev){prev.map.dispose();prev.bumpMap.dispose();}
+ }catch(e){console.warn('Terrain texture bake unavailable; retaining previous terrain material',e);}
+}
+refreshTerrainMaterials();
  // Decorative terrain beyond the base boundary; not part of the playable map.
  const apronGeo=new T.PlaneGeometry(140,140,140,140);apronGeo.rotateX(-Math.PI/2);
  const ap=apronGeo.attributes.position,ac=[];
@@ -448,7 +463,7 @@ function syncFullscreen(){const active=Boolean(document.fullscreenElement||docum
 fullButton.addEventListener('click',async()=>{try{const active=document.fullscreenElement||document.webkitFullscreenElement;if(active){const exit=document.exitFullscreen||document.webkitExitFullscreen;if(!exit)throw Error('Fullscreen unavailable');await exit.call(document);}else{const root=document.documentElement,enter=root.requestFullscreen||root.webkitRequestFullscreen;if(!enter)throw Error('Fullscreen unavailable');await enter.call(root);}syncFullscreen();}catch{message('Fullscreen is unavailable in this browser. Try F11 on desktop.');}});
 document.addEventListener('fullscreenchange',syncFullscreen);document.addEventListener('webkitfullscreenchange',syncFullscreen);
 renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();adjust(Math.sign(e.deltaY)*1.4)},{passive:false});
-document.getElementById('quality').onclick=()=>{graphicsQuality=nextQuality(graphicsQuality);saveQuality(saveStorage,graphicsQuality);syncGraphics();resize();};
+document.getElementById('quality').onclick=()=>{graphicsQuality=nextQuality(graphicsQuality);saveQuality(saveStorage,graphicsQuality);refreshTerrainMaterials();syncGraphics();resize();};
 const keys=new Set();
 let movementMode='run',facingLocked=false;
 const movementButtons={walk:document.getElementById('move-walk'),crouch:document.getElementById('move-crouch'),lock:document.getElementById('move-lock')};
@@ -1119,7 +1134,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.71';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.72';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
