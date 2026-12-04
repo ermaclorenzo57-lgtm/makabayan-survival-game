@@ -1,4 +1,6 @@
 import {ATTACK_POWER,DEER_HEALTH,isWeapon} from './crafting-rules.js';
+import {LOGS_PER_TREE,woodForTree} from './wood-types.js';
+import {ITEM_NAMES} from './item-icons.js';
 // Pure gathering logic shared by world interaction and tests.
 export function nearestRipeBerry(nodes,position,radius=1.45){
   let nearest=null,best=radius*radius;
@@ -75,7 +77,7 @@ export function findGatherPath(position,nodes,openAt,half=18,step=.5,radius=1.45
 
 export function assignSizeTiers(nodes,dimension){
  const ordered=[...nodes].sort((a,b)=>a[dimension]-b[dimension]);
- ordered.forEach((node,i)=>{const tier=Math.min(2,Math.floor(i*3/ordered.length));node.sizeTier=['small','medium','large'][tier];node.quantity=3+tier;node.requiredHits=3+tier;});
+ ordered.forEach((node,i)=>{const tier=Math.min(2,Math.floor(i*3/ordered.length));node.sizeTier=['small','medium','large'][tier];node.quantity=node.type==='tree'?LOGS_PER_TREE:3+tier;node.requiredHits=3+tier;});
  return nodes;
 }
-export function resourceRule(node){const base=RESOURCE_RULES[node.type];return base?{...base,hits:node.requiredHits||base.hits}:null;}
+export function resourceRule(node){const base=RESOURCE_RULES[node.type];if(!base)return null;const id=node.type==='tree'?woodForTree(node.variant):base.id;return {...base,id,name:ITEM_NAMES[id]||base.name,label:node.type==='tree'?'Chop '+(ITEM_NAMES[id]||base.name).replace(/ Log$/,''):base.label,hits:node.requiredHits||base.hits};}

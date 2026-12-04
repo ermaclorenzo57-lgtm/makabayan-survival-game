@@ -3,8 +3,8 @@ export const GREEN_RESET_MS=600000;
 export const GREEN_SIZE=25,LEGACY_GREEN_SIZE=18;
 export const GREEN_REVISION=3;
 export const MATERIAL_NODES=Object.freeze({forest:{fiber:6,resin:3,iron_ore:1,copper_ore:0},mountains:{fiber:3,resin:1,iron_ore:4,copper_ore:2}});
-const LEGACY_ZONES=Object.freeze({"forest":{"name":"Mossveil Forest","trees":9,"boulders":3,"logs":6,"rocks":4,"berries":4,"woodCap":42,"rockCap":16},"mountains":{"name":"Greycrag Mountains","trees":3,"boulders":12,"logs":4,"rocks":8,"berries":2,"woodCap":16,"rockCap":56}});
-export const GREEN_ZONES=Object.freeze({"forest":{"name":"Mossveil Forest","trees":18,"boulders":6,"logs":10,"rocks":8,"berries":6,"woodCap":82,"rockCap":32},"mountains":{"name":"Greycrag Mountains","trees":6,"boulders":21,"logs":6,"rocks":12,"berries":4,"woodCap":30,"rockCap":96}});
+const LEGACY_ZONES=Object.freeze({"forest":{"name":"Mossveil Forest","trees":9,"boulders":3,"logs":6,"rocks":4,"berries":4,"woodCap":33,"rockCap":16},"mountains":{"name":"Greycrag Mountains","trees":3,"boulders":12,"logs":4,"rocks":8,"berries":2,"woodCap":13,"rockCap":56}});
+export const GREEN_ZONES=Object.freeze({"forest":{"name":"Mossveil Forest","trees":18,"boulders":6,"logs":10,"rocks":8,"berries":6,"woodCap":64,"rockCap":32},"mountains":{"name":"Greycrag Mountains","trees":6,"boulders":21,"logs":6,"rocks":12,"berries":4,"woodCap":24,"rockCap":96}});
 export function zoneConfigFor(id,revision){return revision>=2?GREEN_ZONES[id]:LEGACY_ZONES[id];}
 export const isGreen=id=>Object.hasOwn(GREEN_ZONES,id);
 function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}

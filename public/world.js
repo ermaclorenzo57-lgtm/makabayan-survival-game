@@ -4,6 +4,8 @@ import {createAvatarController} from './avatar-controller.js';
 import {createAutomaticDoors,selectPushedDoor} from './automatic-doors.js';
 import {travelSpeed} from './locomotion.js';
 import {buildTreeVisuals,treeDimensions} from './tree-models.js';
+import {materialCount,treeYieldFromSave} from './wood-types.js';
+import {makeRockGeometry,createStoneMaterial} from './resource-art.js';
 import {createTreeMaterials,crownGeometry} from './tree-art.js';
 import {COVER_TYPES,coverVariant,grassTuft,litterLeaf,shrubLeaf} from './grass-models.js';
 import {buildBushVisuals} from './bush-models.js';
@@ -257,34 +259,13 @@ else for(let i=0;i<65;i++){
 // Angular weathered rock families: uneven polygon rings and slanted fracture faces.
 // Geometry is shared by type; original node coordinates and collision stay unchanged.
 const ROCK_STYLES=[
- {name:'fractured-slab',n:6,wide:1.0,high:.58,top:.78,lean:.22,palette:[0x53534f,0x66645e,0x484b49]},
- {name:'jagged-shard',n:5,wide:.75,high:1.13,top:.38,lean:.28,palette:[0x474b4c,0x595b58,0x616461]},
- {name:'split-boulder',n:7,wide:.98,high:.88,top:.63,lean:.16,palette:[0x4a4d48,0x5c6058,0x686a61]},
- {name:'weathered-flint',n:6,wide:.86,high:.72,top:.49,lean:-.25,palette:[0x41474a,0x565c5e,0x60615b]}
+ {name:'fractured-slab',n:6,wide:1.0,high:.58,top:.78,lean:.22,palette:[0x79776d,0xa19c8b,0x656d60]},
+ {name:'jagged-shard',n:5,wide:.75,high:1.13,top:.38,lean:.28,palette:[0x656e76,0x929da2,0x7d8582]},
+ {name:'split-boulder',n:7,wide:.98,high:.88,top:.63,lean:.16,palette:[0x747b67,0xa0a38d,0x838877]},
+ {name:'weathered-flint',n:6,wide:.86,high:.72,top:.49,lean:-.25,palette:[0x5f666d,0x8b9295,0x777d79]}
 ];
-function rockShape(style,seed){
- const rr=random(seed),n=style.n,ring=[];
- for(let j=0;j<n;j++){
-  const a=j*2*Math.PI/n+(rr()-.5)*.24;
-  const radius=.72+rr()*.25,dx=Math.cos(a)*radius,dz=Math.sin(a)*radius*style.wide;
-  ring.push({base:[dx*.82,-.12,dz*.82],shoulder:[dx,.25+rr()*.16,dz],top:[dx*style.top+style.lean,.64+rr()*.29,dz*style.top+(rr()-.5)*.14]});
- }
- const p=[],colors=[];
- function face(a,b,c,tone){
-  p.push(...a,...b,...c);
-  const shade=.86+rr()*.22,co=new T.Color(tone).multiplyScalar(shade);
-  for(let j=0;j<3;j++)colors.push(co.r,co.g,co.b);
- }
- const center=[style.lean,.83,0],bottom=[0,-.12,0];
- for(let j=0;j<n;j++){
-  const a=ring[j],b=ring[(j+1)%n];
-  face(a.base,a.shoulder,b.shoulder,style.palette[0]);face(a.base,b.shoulder,b.base,style.palette[0]);
-  face(a.shoulder,a.top,b.top,style.palette[1]);face(a.shoulder,b.top,b.shoulder,style.palette[2]);
-  face(center,b.top,a.top,style.palette[1]);face(bottom,a.base,b.base,style.palette[2]);
- }
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();return g;
-}
-const angularStone=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,flatShading:true});
+function rockShape(style,seed){return makeRockGeometry(T,style,seed);}
+const angularStone=createStoneMaterial(T);
 assignSizeTiers(rocks,'sx');
 const rockGroups=ROCK_STYLES.map(()=>[]);
 rocks.forEach((p,i)=>{
@@ -680,9 +661,9 @@ function hideHarvested(node){if(node.type==='cart')return;if(node.model){node.mo
 let ruinOrigin=null;
 const homeRefresh=!away&&restored?.homeRefreshPending===true;
 function homeRefreshSafe(n){if(!homeRefresh)return false;const saved=restored;const occupied=[...(saved.floors||[]),...(saved.edges||[]),...(saved.chests||[]),...(saved.benches||[]),...(saved.farm||[])];if(occupied.some(t=>Math.hypot(n.x-t.x-.5,n.z-t.z-.5)<1.8))return false;const marks=saved.landmarks||{};if(marks.cart&&Math.max(Math.abs(n.x-marks.cart.x),Math.abs(n.z-marks.cart.z))<2.3)return false;if(marks.pump&&Math.hypot(n.x-marks.pump.x,n.z-marks.pump.z)<1.2)return false;return ['tree','boulder','berry_bush','loose_rock','loose_log','fiber'].includes(n.type);}
-if(away){const byId=new Map(expedition.resources.map(r=>[r.id,r]));for(const node of resources){const r=byId.get(node.id);if(!r)continue;node.hits=r.hits;node.ripe=r.ripe;node.quantity=r.quantity;if(!node.ripe)hideHarvested(node);}}
+if(away){const byId=new Map(expedition.resources.map(r=>[r.id,r]));for(const node of resources){const r=byId.get(node.id);if(!r)continue;node.hits=r.hits;node.ripe=r.ripe;node.quantity=treeYieldFromSave(node,r);if(!node.ripe)hideHarvested(node);}}
 else if(restored){
- const byId=new Map(restored.resources.map(r=>[r.id,r]));for(const node of resources){const r=byId.get(node.id);if(!r||homeRefreshSafe(node))continue;node.hits=r.hits;node.ripe=r.ripe;node.quantity=r.quantity;if(!node.ripe)hideHarvested(node);}
+ const byId=new Map(restored.resources.map(r=>[r.id,r]));for(const node of resources){const r=byId.get(node.id);if(!r||homeRefreshSafe(node))continue;node.hits=r.hits;node.ripe=r.ripe;node.quantity=treeYieldFromSave(node,r);if(!node.ripe)hideHarvested(node);}
  for(const t of restored.floors){const tile=tileAt(t.x,t.z),piece=building.seed('floor',tile);piece.level=t.level;drawBuildPiece(piece);}
  for(const e of restored.edges){const p={...e,key:e.axis+':'+e.x+','+e.z};building.edges.set(p.key,p);drawBuildPiece(p);}
  for(const c of restored.chests||[]){const p=building.seed(c.level===2?'chest2':'chest',tileAt(c.x,c.z),c.rotation??0);p.storage.restore(c.contents);drawBuildPiece(p);}
@@ -782,7 +763,7 @@ const buildFocus=new T.Vector3(),buildPanel=document.getElementById('build-panel
 
 const buildContext=document.getElementById('build-context'),contextName=document.getElementById('build-context-name'),contextCost=document.getElementById('build-context-cost'),contextNote=document.getElementById('build-context-note'),contextAction=document.getElementById('build-context-action'),buildCosts=document.getElementById('build-costs'),buildStrip=document.querySelector('.build-types');
 const buildProject=new T.Vector3();
-function buildCount(id){return inventory.snapshot().reduce((n,i)=>n+(i?.id===id?i.count:0),0);}
+function buildCount(id){return materialCount(inventory.snapshot(),id);}
 function canPayBuild(cost){return devSettings.freeBuild||Object.entries(cost).every(([id,n])=>buildCount(id)>=n);}
 function showBuildCosts(el,cost={}){const rows=Object.entries(cost).map(([id,n])=>[id,n,buildCount(id)]),sig=JSON.stringify([rows,devSettings.freeBuild]);if(el.dataset.sig===sig)return;el.dataset.sig=sig;el.replaceChildren();for(const [id,n,count] of rows){const chip=document.createElement('span');chip.className='build-material'+(!devSettings.freeBuild&&count<n?' missing':'');chip.title=ITEM_NAMES[id]||id;const img=document.createElement('img');img.src=ITEM_ICONS[id];img.alt=ITEM_NAMES[id]||id;chip.append(img,document.createTextNode(count+'/'+n));el.append(chip);}}
 function setBuildModeType(type){buildType=type;document.querySelectorAll('[data-build]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.build===type)));}
@@ -825,7 +806,7 @@ function refreshBuild(){if(!buildMode)return;const destroying=buildType==='destr
   buildStatus.textContent='Moving '+(p.type==='chest'?'Chest Lv. '+p.level:ITEM_NAMES[p.type])+' • '+(buildSide*90)+'° • '+(error||'Ready — contents kept');placeButton.disabled=!!error;highlightBuild(buildTarget,error?0xd47766:0x83dc65,p.type);return;
  }
  if(destroying){buildOutline.visible=buildPreview.visible=false;const piece=building.pieceAt(demolishKey),mesh=buildMeshes.get(demolishKey),error=building.destroyError(demolishKey);if(mesh){mesh.updateMatrixWorld(true);demolishBounds.setFromObject(mesh);demolishOutline.visible=!demolishBounds.isEmpty();}buildStatus.textContent=error||(demolishArmed?'Confirm permanent removal of '+piece.type+' • no refund':'Selected '+piece.type+' • no refund');placeButton.disabled=!!error;return;}
- if(!buildTarget){buildStatus.textContent='No valid placement — select ground or another structure';placeButton.disabled=true;buildOutline.visible=buildPreview.visible=false;return;}const error=building.validate(buildType,buildTarget,buildSide,canBuild,player.position),cost=BUILD_RECIPES[buildType],slots=inventory.snapshot(),count=id=>slots.reduce((s,i)=>s+(i?.id===id?i.count:0),0),enough=devSettings.freeBuild||Object.entries(cost).every(([id,n])=>count(id)>=n);
+ if(!buildTarget){buildStatus.textContent='No valid placement — select ground or another structure';placeButton.disabled=true;buildOutline.visible=buildPreview.visible=false;return;}const error=building.validate(buildType,buildTarget,buildSide,canBuild,player.position),cost=BUILD_RECIPES[buildType],slots=inventory.snapshot(),count=id=>materialCount(slots,id),enough=devSettings.freeBuild||Object.entries(cost).every(([id,n])=>count(id)>=n);
  showBuildCosts(buildCosts,cost);buildStatus.textContent=error||(!enough?'Need materials':devSettings.freeBuild?'FREE BUILD':isFurniture(buildType)?'Ready · '+buildSide*90+'°':'Ready');placeButton.disabled=Boolean(error||!enough);highlightBuild(buildTarget,error?0xd47766:0x83dc65);
 }
 function rotateBuild(){if(buildType==='destroy'||buildType==='upgrade_wall'||buildType==='floor'||(buildType==='move'&&!moveKey))return;buildSide=(buildSide+1)%4;refreshBuild();}
@@ -1135,7 +1116,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.74';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.75';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}

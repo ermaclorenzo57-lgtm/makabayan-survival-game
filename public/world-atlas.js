@@ -1,8 +1,8 @@
 import * as T from 'three';
 export const ATLAS_ZONES=Object.freeze({
  home:{name:'Home Woodland',x:0,z:21,tier:'green',kind:'home',description:'Your permanent sanctuary. Build, farm and store supplies here. 36 × 36 tiles.'},
- forest:{name:'Mossveil Forest',x:-23,z:8,tier:'green',kind:'forest',description:'Green expedition • 25 × 25 • Up to 82 Wood and 32 Rock • 3 supply chests.'},
- mountains:{name:'Greycrag Mountains',x:24,z:9,tier:'green',kind:'mountains',description:'Green expedition • 25 × 25 • Up to 30 Wood and 96 Rock • 3 supply chests.'},
+ forest:{name:'Mossveil Forest',x:-23,z:8,tier:'green',kind:'forest',description:'Green expedition • 25 × 25 • Up to 64 logs and 32 Rock • 3 supply chests.'},
+ mountains:{name:'Greycrag Mountains',x:24,z:9,tier:'green',kind:'mountains',description:'Green expedition • 25 × 25 • Up to 24 logs and 96 Rock • 3 supply chests.'},
  merchant:{name:'Merchant Area',x:-35,z:26,tier:'green',kind:'merchant',locked:true,description:'A future caravan trading settlement. Trading is not implemented yet.'},
  knight:{name:'Knight Area',x:35,z:27,tier:'green',kind:'knight',locked:true,description:'A future fortified outpost. Its activities are not available yet.'},
  yellow:{name:'Ashenwood Wilds',x:-24,z:-18,tier:'yellow',kind:'yellow',locked:true,description:'A future medium-difficulty expedition through amber woodland. Planned: Bandit Road Camp, guarded caravan wheel rewards.'},

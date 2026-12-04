@@ -2,6 +2,7 @@ import {ITEM_NAMES,renderItemIcon,getItemLore,itemTier} from './item-icons.js';
 import {toolMax,RECIPES,WATER_CAPACITY,isWeapon,ATTACK_POWER} from './crafting-rules.js';
 import {createQuickSlots} from './quick-slots.js';
 import {devSettings} from './dev-settings.js';
+import {materialMatches} from './wood-types.js';
 // Inventory state and HUD. Gathering and persistence are intentionally separate.
 export function createInventory(capacity=16){
  const slots=Array(capacity).fill(null),listeners=new Set();
@@ -31,7 +32,7 @@ export function createInventory(capacity=16){
   if(recipe.developerOnly&&!devSettings.freeCraft)return {status:'locked'};
   const next=snapshot();
   for(const [material,required] of Object.entries(devSettings.freeCraft?{}:recipe.ingredients)){
-   let left=required;for(let i=0;i<capacity&&left;i++){const s=next[i];if(s?.id!==material)continue;const n=Math.min(left,s.count);s.count-=n;left-=n;if(!s.count)next[i]=null;}
+   let left=required;for(let i=0;i<capacity&&left;i++){const s=next[i];if(!s||!materialMatches(s.id,material))continue;const n=Math.min(left,s.count);s.count-=n;left-=n;if(!s.count)next[i]=null;}
    if(left)return {status:'missing_materials'};
   }
   if(!insert(next,{id,name:ITEM_NAMES[id],count:1}))return {status:'full'};
@@ -46,7 +47,7 @@ export function createInventory(capacity=16){
   commit(next,map);return true;
  }
  function sort(){
-  const order=['axe','pickaxe','hoe','watering_can','chest','chest2','woodbench','campfire','tanning_table','stone_table','smelter','bedroll','spear','wispwood_wand','ashen_oathblade','runebound_maul','moonveil_scepter','frostglass_relic','water_pouch','water_pouch_full','wood','plank','rock','cut_stone','ragged_fabric','coal','animal_hide','leather_strips','leather','fiber','resin','rope','copper_ore','iron_ore','copper_ingot','iron_ingot','nails','bolts','hinge','chain','spring','caravan_wheel','caravan_axle','caravan_harness','lantern_heart','wayfarer_seal','guild_salvage_kit','runewoven_binding','astral_core','wisp_sigil','ember_mark','moonshard','seeds','duskroot','berries','raw_meat','cooked_meat','ham'],rank=id=>{const i=order.indexOf(id);return i<0?order.length:i;};
+  const order=['axe','pickaxe','hoe','watering_can','chest','chest2','woodbench','campfire','tanning_table','stone_table','smelter','bedroll','spear','wispwood_wand','ashen_oathblade','runebound_maul','moonveil_scepter','frostglass_relic','water_pouch','water_pouch_full','wood','oak_log','deadwood_log','ash_log','thornwood_log','spirewood_log','plank','rock','cut_stone','ragged_fabric','coal','animal_hide','leather_strips','leather','fiber','resin','rope','copper_ore','iron_ore','copper_ingot','iron_ingot','nails','bolts','hinge','chain','spring','caravan_wheel','caravan_axle','caravan_harness','lantern_heart','wayfarer_seal','guild_salvage_kit','runewoven_binding','astral_core','wisp_sigil','ember_mark','moonshard','seeds','duskroot','berries','raw_meat','cooked_meat','ham'],rank=id=>{const i=order.indexOf(id);return i<0?order.length:i;};
   const sorted=snapshot().map((item,index)=>({item,index})).filter(e=>e.item).sort((a,b)=>rank(a.item.id)-rank(b.item.id)||a.item.name.localeCompare(b.item.name)||a.index-b.index);
   const next=Array(capacity).fill(null),map=Array(capacity).fill(-1);let cursor=0;
   for(const {item,index} of sorted){let dest=-1;if(stackable(item)&&cursor&&next[cursor-1]?.id===item.id&&next[cursor-1].count<20){const n=Math.min(item.count,20-next[cursor-1].count);next[cursor-1].count+=n;item.count-=n;dest=cursor-1;}if(item.count){dest=cursor;next[cursor++]=item;}map[index]=dest;}
@@ -64,7 +65,7 @@ export function createInventory(capacity=16){
   addItem(item,maxStack=20){const next=snapshot();if(!insert(next,item,maxStack))return false;commit(next);return true;},
   craftStatus(id){return planCraft(id).status;},
   craft(id){const p=planCraft(id);if(p.status==='crafted')commit(p.next);return p.status;},
-  spend(materials){const next=snapshot();for(const [id,count] of Object.entries(materials)){if(!Number.isSafeInteger(count)||count<1||toolMax(id)||id==='watering_can')return false;let left=count;for(let i=0;i<capacity&&left;i++){const s=next[i];if(s?.id!==id)continue;const n=Math.min(left,s.count);s.count-=n;left-=n;if(!s.count)next[i]=null;}if(left)return false;}commit(next);return true;},
+  spend(materials){const next=snapshot();for(const [id,count] of Object.entries(materials)){if(!Number.isSafeInteger(count)||count<1||toolMax(id)||id==='watering_can')return false;let left=count;for(let i=0;i<capacity&&left;i++){const s=next[i];if(!s||!materialMatches(s.id,id))continue;const n=Math.min(left,s.count);s.count-=n;left-=n;if(!s.count)next[i]=null;}if(left)return false;}commit(next);return true;},
   changeWater(index,refill=false){if(!validIndex(index)||slots[index]?.id!=='watering_can')return false;const next=snapshot(),can=next[index];if(refill){if(can.water===WATER_CAPACITY)return false;can.water=WATER_CAPACITY;}else{if(can.water<1)return false;can.water--;}commit(next);return true;},
   useTool(id,reward=null,preferred=-1){
    const index=findTool(id,preferred);if(index<0)return {status:'missing_tool'};

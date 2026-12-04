@@ -38,6 +38,11 @@ export const ITEM_ICONS=Object.freeze({
   "wisp_sigil": "./assets/items/wisp_sigil.svg",
   "ember_mark": "./assets/items/ember_mark.svg",
   "moonshard": "./assets/items/moonshard.svg",
+  "oak_log": "./assets/items/oak_log.svg",
+  "deadwood_log": "./assets/items/deadwood_log.svg",
+  "ash_log": "./assets/items/ash_log.svg",
+  "thornwood_log": "./assets/items/thornwood_log.svg",
+  "spirewood_log": "./assets/items/spirewood_log.svg",
   "wood": "./assets/items/wood.svg",
   "rock": "./assets/items/rock.svg",
   "berries": "./assets/items/berries.svg",
@@ -59,7 +64,7 @@ export const ITEM_ICONS=Object.freeze({
   "seeds": "./assets/items/seeds.svg",
   "duskroot": "./assets/items/duskroot.svg"
 });
-export const ITEM_NAMES=Object.freeze({caravan_wheel:"Reinforced Caravan Wheel",caravan_axle:"Tempered Axle Core",caravan_harness:"Warhide Harness",lantern_heart:"Lantern Heart",wayfarer_seal:"Wayfarer Sigil",guild_salvage_kit:"Guild Salvage Kit",runewoven_binding:"Runewoven Binding",astral_core:"Astral Core",axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",water_pouch_full:"Filled Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",bedroll:"Wanderer's Bedroll",cut_stone:"Cut Stone",spear:"Thornwood Spear",wispwood_wand:"Wispwood Wand",ashen_oathblade:"Ashen Oathblade",runebound_maul:"Runebound Maul",moonveil_scepter:"Moonveil Scepter",frostglass_relic:"Frostglass Relic",wisp_sigil:"Wisp Sigil",ember_mark:"Ember Mark",moonshard:"Moonshard",wood:'Wood',rock:'Rock',berries:'Berries',fiber:"Mistwoven Fiber",resin:"Amber Resin",rope:"Twisted Rope",copper_ore:"Copper Ore",iron_ore:"Iron Ore",copper_ingot:"Copper Ingot",iron_ingot:"Iron Ingot",leather:"Cured Leather",smelter:"Ashstone Smelter",nails:"Iron Nails",bolts:"Forged Bolts",spring:"Coil Spring",chain:"Iron Chain",hinge:"Iron Hinges",ham:"Smoked Ham",seeds:"Seeds",duskroot:"Duskroot Carrot"});
+export const ITEM_NAMES=Object.freeze({caravan_wheel:"Reinforced Caravan Wheel",caravan_axle:"Tempered Axle Core",caravan_harness:"Warhide Harness",lantern_heart:"Lantern Heart",wayfarer_seal:"Wayfarer Sigil",guild_salvage_kit:"Guild Salvage Kit",runewoven_binding:"Runewoven Binding",astral_core:"Astral Core",axe:'Hatchet',pickaxe:'Pickaxe',hoe:'Hoe',watering_can:'Watering Can',chest:'Medieval Chest Lv. 1',chest2:'Medieval Chest Lv. 2',woodbench:'Woodworking Bench',plank:'Wooden Plank',water_pouch:"Wanderer's Waterskin",water_pouch_full:"Filled Waterskin",ragged_fabric:"Tattered Linen",raw_meat:"Raw Venison",cooked_meat:"Roasted Venison",coal:"Charcoal",campfire:"Ember Hearth",animal_hide:"Rough Hide",tanning_table:"Tanner's Workbench",leather_strips:"Leather Strips",stone_table:"Mason's Table",bedroll:"Wanderer's Bedroll",cut_stone:"Cut Stone",spear:"Thornwood Spear",wispwood_wand:"Wispwood Wand",ashen_oathblade:"Ashen Oathblade",runebound_maul:"Runebound Maul",moonveil_scepter:"Moonveil Scepter",frostglass_relic:"Frostglass Relic",wisp_sigil:"Wisp Sigil",ember_mark:"Ember Mark",moonshard:"Moonshard",oak_log:'Oak Log',deadwood_log:'Deadwood Log',ash_log:'Ash Log',thornwood_log:'Thornwood Log',spirewood_log:'Spirewood Log',wood:'Wood',rock:'Rock',berries:'Berries',fiber:"Mistwoven Fiber",resin:"Amber Resin",rope:"Twisted Rope",copper_ore:"Copper Ore",iron_ore:"Iron Ore",copper_ingot:"Copper Ingot",iron_ingot:"Iron Ingot",leather:"Cured Leather",smelter:"Ashstone Smelter",nails:"Iron Nails",bolts:"Forged Bolts",spring:"Coil Spring",chain:"Iron Chain",hinge:"Iron Hinges",ham:"Smoked Ham",seeds:"Seeds",duskroot:"Duskroot Carrot"});
 // Original in-world lore; descriptive flavor is separate from implemented mechanics.
 export const ITEM_LORE=Object.freeze({
 "lantern_heart":{category:"Rare caravan part",description:"An enchanted lantern relic, planned as the Collapsed Watchtower completion reward.",use:"Deposit during caravan mobility restoration. Not obtainable until the red region opens."},
@@ -125,6 +130,11 @@ seeds:{"category":"Farming material","description":"Small brown seeds gathered f
   "stone_table": {"category":"Workstation","description":"A sturdy bench bearing pale chips from the ruins of an old settlement.","use":"Place on suitable dry ground or a floor. Refines Rock into Cut Stone."},
   "cut_stone": {"category":"Refined material","description":"A squared block of ancient gray stone, ready for a stronger settlement.","use":"Produced at the Mason's Table; reserved for future building tiers."},
   "spear": {"category":"Starter equipment","description":"A simple piece of woodland equipment carried by those who venture beyond the hearth.","use":"Equip for fictional woodland encounters. Has individual durability."},
+  "oak_log": {"category":"Resource","description":"Timber collected from gnarled oak trees. Each fully harvested tree yields three logs.","use":"Accepted as Wood in ordinary recipes, construction, hearth and woodworking. Stacks separately by species."},
+  "deadwood_log": {"category":"Resource","description":"Timber collected from skeletal deadwood trees. Each fully harvested tree yields three logs.","use":"Accepted as Wood in ordinary recipes, construction, hearth and woodworking. Stacks separately by species."},
+  "ash_log": {"category":"Resource","description":"Timber collected from crooked ash trees. Each fully harvested tree yields three logs.","use":"Accepted as Wood in ordinary recipes, construction, hearth and woodworking. Stacks separately by species."},
+  "thornwood_log": {"category":"Resource","description":"Timber collected from thornwood trees. Each fully harvested tree yields three logs.","use":"Accepted as Wood in ordinary recipes, construction, hearth and woodworking. Stacks separately by species."},
+  "spirewood_log": {"category":"Resource","description":"Timber collected from withered spire trees. Each fully harvested tree yields three logs.","use":"Accepted as Wood in ordinary recipes, construction, hearth and woodworking. Stacks separately by species."},
   "wood": {
     "category": "Resource",
     "description": "Weathered timber from a forest that has outlived its settlements. Even when the mist swallows the road, its grain remembers the warmth of a home.",

@@ -1,5 +1,6 @@
 // Original stylized game assets, not real-world construction instructions.
 import * as T from 'three';
+import {makeRockGeometry,createStoneMaterial} from './resource-art.js';
 export function createWoodlandArt(){
  const mat=color=>new T.MeshStandardMaterial({color,roughness:.96,flatShading:true});
  const bark=mat(0x735437),darkWood=mat(0x47372b),iron=mat(0x525b55),rock=mat(0x77786a),cloth=mat(0xa69b7a),hide=mat(0x87603e),dark=mat(0x22282c),wing=mat(0x394145),white=mat(0xd8d9ce),pale=mat(0xaab1b0),beak=mat(0x45423a),coal=mat(0x252522),ember=new T.MeshStandardMaterial({color:0xb45a2e,emissive:0x87320d,emissiveIntensity:.65,roughness:1});
@@ -30,10 +31,16 @@ export function createWoodlandArt(){
   return p;
  }
  // Resource silhouettes are authored independently, not recolored copies.
- const reed=mat(0x697a43),reedTip=mat(0xc1a06a),dryReed=mat(0x896b43),reedShade=mat(0x465231),amber=mat(0xb4863e);
+ const reed=mat(0x75894c),reedTip=mat(0xd7ba7b),dryReed=mat(0xa17b4e),reedShade=mat(0x51613a),amber=new T.MeshStandardMaterial({color:0xd39a41,roughness:.33,metalness:0});
  const oreDark=mat(0x343b3c),oreSlate=mat(0x515b5b),rust=mat(0xb16a40),rustLight=mat(0xd09665),ironFace=mat(0x71504a);
  const copperHost=mat(0x4d5149),copper=mat(0x458b78),copperLight=mat(0x8ac5a3),copperOchre=mat(0x9e6b46);
- const shardGeo=new T.IcosahedronGeometry(1,0);
+ const shardGeo=makeRockGeometry(T,{n:7,wide:.92,top:.64,lean:.11,palette:[0xffffff,0xffffff,0xffffff]},6172);
+ // Center the new natural angular stone within the original shard volume.
+ shardGeo.translate(0,-.38,0);shardGeo.scale(1.08,2.02,1.08);
+ const mineralSurface=createStoneMaterial(T);
+ for(const m of [oreDark,oreSlate,rust,rustLight,ironFace,copperHost,copper,copperLight,copperOchre]){m.map=mineralSurface.map;m.bumpMap=mineralSurface.bumpMap;m.bumpScale=.018;}
+ rust.color.setHex(0xbb7547);rustLight.color.setHex(0xe0ac77);copper.color.setHex(0x4e9b83);copperLight.color.setHex(0x9ed9b5);
+ rust.roughness=.79;copper.roughness=.74;
  function shard(p,m,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){return mesh(p,shardGeo,m,x,y,z,sx,sy,sz,rx,ry,rz);}
  // Folded ribbon leaves with a raised central crease; no billboard dependence.
  function blade(p,m,x,y,z,angle,length,width,rise){
@@ -56,7 +63,7 @@ export function createWoodlandArt(){
     blade(p,leaves[(i+1)%3],x,height*.48,z,a-1.05,.24,.032,.22);
    }
   }else if(type==='resin'){
-   lump(p,darkWood,0,.075,0,.27,.09,.17,0,.4);for(let i=0;i<5;i++){box(p,bark,-.17+i*.08,.11,.02,.035,.025,.22,0,.4);lump(p,amber,-.16+i*.08,.14,Math.sin(i*2)*.08,.045,.035,.047);}
+   shard(p,darkWood,0,.095,0,.28,.10,.19,0,.4);for(let i=0;i<5;i++){box(p,bark,-.17+i*.08,.115,.02,.035,.025,.22,0,.4);lump(p,amber,-.16+i*.08,.15,Math.sin(i*2)*.08,.061,.047,.056);lump(p,amber,-.17+i*.08,.19,Math.sin(i*2)*.08,.031,.025,.032);}
   }else if(type==='iron_ore'){
    // Upright angular dark ridge, with broad rusty orange seams and exposed nodules.
    shard(p,oreDark,-.10,.30,0,.37,.40,.31,.12,.35,-.17);

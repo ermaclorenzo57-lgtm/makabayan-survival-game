@@ -1,4 +1,5 @@
 import {inventory} from './inventory.js';
+import {materialCount} from './wood-types.js';
 import {devSettings} from './dev-settings.js';
 import {ITEM_NAMES,renderItemIcon,getItemLore} from './item-icons.js';
 import {RECIPES,toolMax,WATER_CAPACITY,CHEST_CAPACITY,CHEST2_CAPACITY,CRAFT_SECONDS,isWeapon,ATTACK_POWER,COMPONENT_BY_ID} from './crafting-rules.js';
@@ -32,7 +33,7 @@ function mountCrafting(){
   for(const {key,el} of filterButtons)el.setAttribute('aria-pressed',String(filter===key));
   for(const {recipe,requirements,button,card,tile,state:tileState} of rows){
    card.hidden=recipe.id!==selected;tile.hidden=filter!=='all'&&category(recipe.id)!==filter;tile.setAttribute('aria-pressed',String(recipe.id===selected));
-   for(const {id,count,entry,label} of requirements){const n=slots.reduce((sum,s)=>sum+(s?.id===id?s.count:0),0);label.textContent=ITEM_NAMES[id]+' '+n+'/'+count;entry.dataset.ready=String(devSettings.freeCraft||n>=count);}
+   for(const {id,count,entry,label} of requirements){const n=materialCount(slots,id);label.textContent=ITEM_NAMES[id]+' '+n+'/'+count;entry.dataset.ready=String(devSettings.freeCraft||n>=count);}
    const state=craftQueue.status(recipe.id);tile.dataset.state=state;tileState.textContent=recipe.developerOnly&&!devSettings.freeCraft?'Locked':state==='crafted'?'Ready':state==='busy'?'Busy':state==='full'?'Full':'Materials';tile.setAttribute('aria-label',ITEM_NAMES[recipe.id]+' — '+tileState.textContent);button.disabled=state!=='crafted';button.textContent=state==='busy'?'Crafting in progress':state==='full'?'Backpack full':state==='locked'?'Locked — materials unavailable':state==='missing_materials'?'Missing materials':devSettings.freeCraft?'Craft free • instant':'Craft • '+CRAFT_SECONDS[recipe.id]+'s';
   }
  }
