@@ -1,4 +1,4 @@
-import {mountWardTrial} from './varkhen-trial.js';
+import {mountDuel} from './varkhen-trial.js';
 import {canPlayAttack,playEquippedAttack} from './attack-control.js';
 import {createSwordPreviewProps,isSwordPreviewClip,previewSwordId} from './sword-preview.js';
 import {varkhenClips} from './varkhen-clips.js';
@@ -918,15 +918,15 @@ function message(s){gatherToast.textContent=s;gatherToast.hidden=false;toastUnti
 function setAuto(value){if(value&&knight){message('No gathering in the citadel');return;}if(value&&restState)return;auto=value;path=[];if(value){movementMode='run';facingLocked=false;syncMovement();}autoButton.setAttribute('aria-pressed',String(auto));autoButton.querySelector('span').textContent=auto?'AUTO ON':'AUTO';}
 autoButton.addEventListener('click',()=>{if(buildMode)return;keys.clear();setAuto(!auto);});
 document.addEventListener('inventory-open',()=>setAuto(false));document.addEventListener('crafting-open',()=>setAuto(false));
-let trialZoom=null;
- const wardTrial=mountWardTrial(document,{onOpen(){keys.clear();setAuto(false);previewPose=null;trialZoom=zoom;zoom=4.8;resize();},onClose(){knightArea?.finishWard();keys.clear();if(trialZoom!==null){zoom=trialZoom;trialZoom=null;resize();}},onRune(rune){if(rune)knightArea?.setWard(rune);else knightArea?.finishWard();}});
+let trialZoom=null,trialYaw=null;
+ const wardTrial=mountDuel(document,{onOpen(){keys.clear();setAuto(false);previewPose=null;trialZoom=zoom;trialYaw=player.rotation.y;player.rotation.y=Math.atan2(-player.position.x,-10.5-player.position.z);zoom=4.8;resize();},onClose(exit){knightArea?.finishWard();avatarController?.cancel();keys.clear();if(exit&&trialZoom!==null){zoom=trialZoom;trialZoom=null;player.rotation.y=trialYaw;trialYaw=null;resize();}},canPlayer(){return Boolean(avatarController&&!avatarController.busy);},onPlayer(){const held=inventory.snapshot()[getHeldSlot()]?.id;return avatarAction('varkhen_slash_horizontal',previewSwordId(held==='training_sword'||held==='rusty_sword'||held==='iron_sword'||held==='knight_sword'||held==='dark_knight_sword'?held:'training_sword'));},onBoss(){knightArea?.setWard({color:0xb989dc});}});
 function updateGather(){
  syncAttack();
  if(restState){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=restState.mode==='wake';gatherLabel.textContent=restState.mode==='wake'?'Waking…':'Stand / Wake';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  if(buildMode){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;refreshBuild();return;}
  if(needs.defeated()){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;return;}
  if(avatarController?.busy&&!(avatarController.equipping&&farmingTool()&&!away)){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=true;gatherLabel.textContent='Finishing interaction…';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
- if(knight){farmOutline.visible=false;const near=knightArea.near(player.position);gatherButton.hidden=!near;gatherButton.disabled=!near;gatherLabel.textContent='Varkhen’s Trial';gatherButton.setAttribute('aria-label','Speak to Varkhen and begin the trial');return;}
+ if(knight){farmOutline.visible=false;const near=knightArea.near(player.position);gatherButton.hidden=!near;gatherButton.disabled=!near;gatherLabel.textContent='Challenge Varkhen';gatherButton.setAttribute('aria-label','Challenge Varkhen to a tutorial duel');return;}
  const loot=nearbyLoot();if(loot){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=loot.storage.snapshot().some(Boolean)?'Open supply chest':'Inspect empty chest';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  const action=farmingAction();if(action){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=action.label;gatherButton.setAttribute('aria-label',action.label);if(action.kind==='refill')farmOutline.visible=false;else highlightFarm(action.target,action.kind==='blocked'?0xc07863:0xa9c38b);return;}
  farmOutline.visible=false;
@@ -943,7 +943,7 @@ function updateGather(){
 function pickup(){
  if(restState){stopRest();return;}
  if(modalOpen()||buildMode||needs.defeated())return;
- if(knight){if(knightArea.near(player.position)){if(avatarController?.busy){message('Finish current interaction first');return;}if(!knightArea.loaded){message('Varkhen is still loading');return;}wardTrial.openTrial();}return;}
+ if(knight){if(knightArea.near(player.position)){if(avatarController?.busy){message('Finish current interaction first');return;}if(!knightArea.loaded||!avatarController){message('Characters are still loading');return;}wardTrial.openTrial();}return;}
  if(avatarController?.busy){if(avatarController.equipping&&farmingTool()&&!away)avatarController.cancel();else{if(!auto)message('Finish current interaction first');return;}}
  previewPose=null;
  const now=performance.now();if(now-lastHarvest<650){if(!auto&&farmingTool())message('Ready shortly');return;}
@@ -1155,7 +1155,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.7';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.8';
 document.getElementById('zone-budget').textContent=knight?'Oathkeeper Order • Safe settlement':away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
@@ -1185,7 +1185,7 @@ function frame(now=performance.now()){requestAnimationFrame(frame);const dt=Math
  if(needs.defeated()&&!wasDefeated){if(restState)finishRest();keys.clear();setAuto(false);previewPose=null;avatarController?.cancel();message('Character defeated — recover without losing supplies');refreshNeeds();saveNow();}wasDefeated=needs.defeated();
  worldSeconds+=dt;const time=worldTime(worldSeconds);updateLighting(time);if(clock.elapsedTime-lastSave>=2){lastSave=clock.elapsedTime;saveNow();}
  const deltaX=player.position.x-oldX,deltaZ=player.position.z-oldZ,actualSpeed=dt>0?Math.hypot(deltaX,deltaZ)/dt:0;gameAudio.update(Math.hypot(deltaX,deltaZ),facingLocked?'walk':movementMode,!buildMode&&!modalOpen()&&!restState);const craftJob=craftQueue.snapshot();avatarController?.update(dt,actualSpeed,inventory.snapshot()[getHeldSlot()]?.id,needs.speed()<1,Boolean(craftJob&&Date.now()<craftJob.finishAt&&!buildMode),{dx:deltaX,dz:deltaZ,yaw:player.rotation.y,mode:buildMode?'run':movementMode,locked:!buildMode&&facingLocked,turn,defeated:needs.defeated(),rest:restState?.mode,preview:!buildMode&&testPanel&&!testPanel.hidden?previewPose:null});
- updateWildlife(clock.elapsedTime,dt);
+ updateWildlife(clock.elapsedTime,dt);wardTrial.update(dt);
  const presentation=renderBudget.plan({now,quality:graphicsQuality,hidden:document.hidden,atlasOpen:travelPanel.open,dirty:renderer.shadowMap.needsUpdate});
  if(presentation.render){
   if(presentation.shadow){renderer.shadowMap.needsUpdate=true;sun.shadow.needsUpdate=true;}

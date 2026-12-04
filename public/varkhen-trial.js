@@ -1,30 +1,29 @@
-// Repeatable fantasy ward tutorial. Session-only, no inventory or health effects.
-export const RUNES=Object.freeze([
- Object.freeze({id:'sun',label:'Sun',symbol:'☀',color:0xe6bd73}),
- Object.freeze({id:'moon',label:'Moon',symbol:'☾',color:0x96bde8}),
- Object.freeze({id:'star',label:'Star',symbol:'✦',color:0xc8a1e8})
-]);
-const rounds=Object.freeze(['sun','moon','star']);
-export function createWardTrial(){
- let phase='closed',round=0,feedback='';
+// Fictional arcade boss encounter. Points are local to the encounter, not survival stats.
+export const DUEL_MAX=Object.freeze({player:100,boss:120});
+export function createDuel(){
+ let phase='closed',player=100,boss=120,clock=0,feedback='';
  return {
-  start(){phase='intro';round=0;feedback='';},
-  begin(){if(phase!=='intro')return false;phase='trial';return true;},
-  choose(id){if(phase!=='trial'||!RUNES.some(r=>r.id===id))return false;
-   if(id!==rounds[round]){feedback='The ward is unchanged. Match its illuminated sigil.';return false;}
-   round++;feedback=round===rounds.length?'The three wards resonate in harmony.':'Ward restored. A new sigil appears.';
-   if(round===rounds.length)phase='complete';return true;},
-  close(){phase='closed';round=0;feedback='';},
-  snapshot(){return {phase,round,total:rounds.length,rune:phase==='trial'?RUNES.find(r=>r.id===rounds[round]):null,feedback};}
+  start(){phase='intro';player=100;boss=120;clock=0;feedback='';},
+  begin(){if(phase!=='intro')return false;phase='battle';return true;},
+  attack(play){if(phase!=='battle'||!play())return false;boss=Math.max(0,boss-24);feedback='Varkhen’s duel meter falls.';if(!boss){phase='victory';feedback='Varkhen yields. Challenge complete.';}return true;},
+  tick(dt){if(phase!=='battle'||!Number.isFinite(dt)||dt<=0)return false;clock+=Math.min(dt,.1);if(clock<3.2)return false;clock-=3.2;player=Math.max(0,player-15);feedback='Varkhen’s arcane pulse reduces your duel meter.';if(!player){phase='defeat';feedback='The challenge ends. You may try again.';}return true;},
+  close(){phase='closed';clock=0;},
+  snapshot(){return {phase,player,boss,feedback};}
  };
 }
-export function mountWardTrial(doc,{onOpen,onClose,onRune}){
- const dialog=doc.getElementById('varkhen-trial'),state=createWardTrial();
- const text=id=>doc.getElementById('trial-'+id);
- const buttons=RUNES.map(r=>{const b=doc.createElement('button');b.type='button';b.dataset.rune=r.id;b.textContent=r.symbol+' '+r.label;b.addEventListener('click',()=>{if(!dialog.open)return;const ok=state.choose(r.id);render();if(ok)onRune(state.snapshot().rune);});text('choices').append(b);return b;});
- function render(){const s=state.snapshot(),intro=s.phase==='intro',done=s.phase==='complete';text('title').textContent=done?'Trial complete':intro?'The Oathkeeper’s Trial':'Ward challenge';text('line').textContent=done?'Varkhen: You have answered the call of the order. Return whenever you wish.':intro?'Varkhen: The order guards three ancient wards. Match their sigils, wanderer, and prove your resolve.':'Varkhen: The next ward awaits. Match its illuminated symbol.';text('progress').textContent=s.round+' / '+s.total+' wards restored';text('rune').textContent=s.rune?s.rune.symbol+' '+s.rune.label:'';text('rune').hidden=!s.rune;text('feedback').textContent=s.feedback;text('choices').hidden=s.phase!=='trial';buttons.forEach(b=>b.disabled=s.phase!=='trial');text('begin').hidden=!intro;text('leave').textContent=done?'Return to courtyard':'Leave trial';}
- text('begin').addEventListener('click',()=>{if(!dialog.open||!state.begin())return;render();onRune(state.snapshot().rune);buttons[0].focus();});
+export function mountDuel(doc,{onOpen,onClose,onBoss,onPlayer,canPlayer}){
+ const dialog=doc.getElementById('varkhen-trial'),state=createDuel(),text=id=>doc.getElementById('trial-'+id);
+ function render(){const s=state.snapshot(),intro=s.phase==='intro',active=s.phase==='battle',done=s.phase==='victory'||s.phase==='defeat';
+  text('title').textContent=intro?'Challenge the Dark Knight':s.phase==='victory'?'Victory':s.phase==='defeat'?'Trial ended':'Varkhen — Tutorial Duel';
+  text('line').textContent=intro?'Varkhen: Let us test your resolve. This is a duel of honor; your belongings are safe.':s.phase==='victory'?'Varkhen: Well done, wanderer. The order recognizes your resolve.':s.phase==='defeat'?'Varkhen: Every challenge is a lesson. You may return.':'Tutorial duel • Use Attack or K.';
+  text('player').value=s.player;text('boss').value=s.boss;text('player-value').textContent=s.player+' / 100';text('boss-value').textContent=s.boss+' / 120';
+  text('meters').hidden=intro;text('feedback').textContent=s.feedback;text('attack').hidden=!active;text('attack').disabled=!active||!canPlayer();text('begin').hidden=!intro;text('retry').hidden=!done;text('leave').textContent=done?'Return to courtyard':'Leave duel';
+ }
+ function attack(){if(!dialog.open||!canPlayer())return;state.attack(onPlayer);render();}
+ text('attack').addEventListener('click',attack);dialog.addEventListener('keydown',e=>{if(!e.repeat&&e.key.toLowerCase()==='k'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();attack();}});
+ text('begin').addEventListener('click',()=>{if(state.begin()){render();text('attack').focus();}});
+ text('retry').addEventListener('click',()=>{onClose(false);state.start();state.begin();render();text('attack').focus();});
  text('leave').addEventListener('click',()=>dialog.close());dialog.addEventListener('cancel',e=>{e.preventDefault();dialog.close();});
- dialog.addEventListener('close',()=>{state.close();onClose();});
- return {get open(){return dialog.open;},openTrial(){if(dialog.open)return false;state.start();render();dialog.showModal();onOpen();text('begin').focus();return true;}};
+ dialog.addEventListener('close',()=>{state.close();onClose(true);});
+ return {get open(){return dialog.open;},openTrial(){if(dialog.open)return false;state.start();render();dialog.showModal();onOpen();text('begin').focus();return true;},update(dt){if(!dialog.open)return;if(state.tick(dt))onBoss();render();}};
 }
