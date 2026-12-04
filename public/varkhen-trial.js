@@ -1,6 +1,6 @@
 // Fictional, session-only arcade encounter. Uses the existing world and movement HUD.
 export const DUEL_MAX=Object.freeze({player:100,boss:120});
-export const COURT=Object.freeze({minX:-5,maxX:5,minZ:-12,maxZ:5});
+export const COURT=Object.freeze({minX:-5,maxX:5,minZ:-13.3,maxZ:5});
 const MARKERS=Object.freeze([[0,-8],[-3,-5],[0,-2],[3,-5],[0,-8]].map(Object.freeze));
 export function inCourt(p){return p.x>=COURT.minX&&p.x<=COURT.maxX&&p.z>=COURT.minZ&&p.z<=COURT.maxZ;}
 export function createDuel(){
@@ -32,12 +32,13 @@ export function mountDuel(doc,{onOpen,onClose,onBoss,onMove,onIdle,onPlayer,canP
    text('meters').hidden=intro;text('feedback').textContent=s.feedback;text('begin').hidden=!intro;text('leave').textContent=done?'Return to courtyard':'Leave duel';
    panel.dataset.phase=s.phase;}
  }
- function endIfNeeded(){if(['victory','defeat','withdrawn'].includes(state.snapshot().phase))onEnd();}
+ let ended=false;
+ function endIfNeeded(){if(!ended&&['victory','defeat','withdrawn'].includes(state.snapshot().phase)){ended=true;onEnd();}}
  function close(){if(panel.hidden)return;state.close();panel.hidden=true;rendered='';onClose();}
  text('begin').addEventListener('click',()=>{if(state.begin()){onBegin();render();text('begin').blur();}});
  text('leave').addEventListener('click',close);
  return {get open(){return !panel.hidden;},get active(){return state.snapshot().phase==='battle';},close,
-  openTrial(){if(!panel.hidden)return false;state.start();panel.hidden=false;rendered='';onOpen();render();return true;},
+  openTrial(){if(!panel.hidden)return false;state.start();ended=false;panel.hidden=false;rendered='';onOpen();render();return true;},
   attack(){if(paused()||!canPlayer()||state.snapshot().phase!=='battle')return false;const {player,npc}=positions();const accepted=state.attack(onPlayer,Math.hypot(player.x-npc.x,player.z-npc.z)<=2.3);endIfNeeded();render();return accepted;},
   update(dt){if(panel.hidden||paused()||state.snapshot().phase!=='battle')return;const {player,npc}=positions(),event=state.tick(dt,player,npc);if(event?.type==='move')onMove(event,dt);else if(event?.type==='pulse')onBoss();else if(event?.type==='idle')onIdle();endIfNeeded();render();}
  };

@@ -13,12 +13,13 @@ export const KNIGHT_RECTS=Object.freeze([
  // dummy footprints and decorative installations
  ...[-12,-8,-4,4,8,12].map(x=>[x,6.5,.82,.82]),
  ...[-5.5,5.5].flatMap(x=>[-9,-2,12].map(z=>[x,z,.85,.85])),
- [0,-10.5,1.05,1.05],
- [-10,14,2.5,1.2],[10,14,2.5,1.2]
+  [-10,14,2.5,1.2],[10,14,2.5,1.2]
 ].map(Object.freeze));
 export function knightBlocked(x,z,r=.19){return KNIGHT_RECTS.some(([cx,cz,w,d])=>Math.hypot(Math.max(0,Math.abs(x-cx)-w/2),Math.max(0,Math.abs(z-cz)-d/2))<r);}
+// Keep the moving NPC footprint separate from stationary masonry.
+export function commanderBlocked(x,z,r,npc,from){const d=Math.hypot(x-npc.x,z-npc.z),limit=.525+r;if(d>=limit)return false;return !from||d<=Math.hypot(from.x-npc.x,from.z-npc.z)+1e-6;}
 export function knightDistrict(x,z){if(z>17)return 'South Gate';if(z<-7&&Math.abs(x)<8)return 'Oathkeeper Court';if(Math.abs(x)>11&&z<-4)return 'Barracks';if(Math.abs(x)>11&&z<8)return 'Supply wings';if(z>2&&z<12)return 'Training yard';return 'Parade courtyard';}
-export function drawKnightMinimap(ctx,toPixel,scale){ctx.fillStyle='#91857a';for(const [x,z,w,d] of KNIGHT_RECTS)ctx.fillRect(toPixel(x-w/2),toPixel(z-d/2),w*scale,d*scale);ctx.fillStyle='#d4b576';ctx.beginPath();ctx.arc(toPixel(COMMANDER.x),toPixel(COMMANDER.z),2.5,0,Math.PI*2);ctx.fill();}
+export function drawKnightMinimap(ctx,toPixel,scale){ctx.fillStyle='#91857a';for(const [x,z,w,d] of KNIGHT_RECTS)ctx.fillRect(toPixel(x-w/2),toPixel(z-d/2),w*scale,d*scale);/* NPC marker is drawn live by world.js. */}
 export function buildKnightArea(T,scene){
  const root=new T.Group();root.name='Varkhen — Oathkeeper Citadel';scene.add(root);
  const y0=.12, batches=new Map(),dummy=new T.Object3D(),color=new T.Color();
@@ -120,7 +121,7 @@ export function buildKnightArea(T,scene){
  function setWard(rune){ward.visible=Boolean(rune);if(!rune)return;ward.position.set(commander.position.x,y0+.05,commander.position.z);if(motionAction){motionAction.stop();motionAction=null;}wardMaterial.color.setHex(rune.color);wardMaterial.emissive.setHex(rune.color);wardTime=0;if(castAction){idleAction?.fadeOut(.18);castAction.stopFading().reset().setEffectiveWeight(1).fadeIn(.18).play();castRemaining=castAction.getClip().duration;}}
  function finishWard(){ward.visible=false;castRemaining=0;if(castAction)castAction.stop();if(motionAction){motionAction.stop();motionAction=null;}if(idleAction)idleAction.stopFading().reset().setEffectiveWeight(1).play();}
  function resetDuel(){finishWard();commander.position.set(COMMANDER.x,y0,COMMANDER.z);commander.rotation.y=0;}
- function moveDuel(event,dt,player){if(castRemaining>0)return;const p=commander.position,dx=event.x-p.x,dz=event.z-p.z,dist=Math.hypot(dx,dz);if(dist<.001)return;const amount=Math.min(dist,dt*(event.run?2.6:1.45));const x=p.x+dx/dist*amount,z=p.z+dz/dist*amount;if(Math.hypot(x-player.x,z-player.z)<.65){stopDuelMove();return;}p.set(x,y0,z);const angle=Math.atan2(dx,dz);commander.rotation.y+=Math.atan2(Math.sin(angle-commander.rotation.y),Math.cos(angle-commander.rotation.y))*Math.min(1,dt*10);const action=event.run?runAction:walkAction;if(action&&action!==motionAction){motionAction?.stop();idleAction?.stop();action.reset().setEffectiveWeight(1).play();motionAction=action;}}
+ function moveDuel(event,dt,player){if(castRemaining>0)return;const p=commander.position,dx=event.x-p.x,dz=event.z-p.z,dist=Math.hypot(dx,dz);if(dist<.001)return;const amount=Math.min(dist,dt*(event.run?2.6:1.45));const x=p.x+dx/dist*amount,z=p.z+dz/dist*amount;if(knightBlocked(x,z,.525)||commanderBlocked(x,z,.125,player,p)){stopDuelMove();return;}p.set(x,y0,z);const angle=Math.atan2(dx,dz);commander.rotation.y+=Math.atan2(Math.sin(angle-commander.rotation.y),Math.cos(angle-commander.rotation.y))*Math.min(1,dt*10);const action=event.run?runAction:walkAction;if(action&&action!==motionAction){motionAction?.stop();idleAction?.stop();action.reset().setEffectiveWeight(1).play();motionAction=action;}}
  function stopDuelMove(){if(motionAction){motionAction.stop();motionAction=null;if(!castRemaining)idleAction?.reset().setEffectiveWeight(1).play();}}
  async function load(){
   const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js');
@@ -134,5 +135,5 @@ export function buildKnightArea(T,scene){
   const idle=gltf.animations.find(a=>a.name==='Idle'),cast=gltf.animations.find(a=>a.name==='Cast_Spell');if(idle){mixer=new T.AnimationMixer(model);idleAction=mixer.clipAction(idle);idleAction.play();const walk=gltf.animations.find(a=>a.name==='Walk'),run=gltf.animations.find(a=>a.name==='Run');if(walk)walkAction=mixer.clipAction(walk);if(run)runAction=mixer.clipAction(run);if(cast){castAction=mixer.clipAction(cast);castAction.setLoop(T.LoopOnce,1);castAction.clampWhenFinished=true;}}loaded=true;
  }
  load().catch(e=>{console.warn('Varkhen model unavailable',e);ctx.fillStyle='#1b221f';ctx.fillRect(8,62,496,42);ctx.fillStyle='#e5ddc9';ctx.font='24px serif';ctx.fillText('MODEL UNAVAILABLE',256,86);tex.needsUpdate=true;});
- return {setWard,finishWard,resetDuel,moveDuel,stopDuelMove,get position(){return commander.position;},update(dt){if(mixer)mixer.update(dt);if(castRemaining>0){castRemaining-=dt;if(castRemaining<=0){castAction.stop();idleAction.stopFading().reset().setEffectiveWeight(1).play();ward.visible=false;}}if(ward.visible){wardTime+=dt;if(wardTime>2.4&&!castRemaining)ward.visible=false;crystal.rotation.y=wardTime*.85;crystal.position.y=.95+Math.sin(wardTime*2)*.08;wardMaterial.emissiveIntensity=.7+.25*Math.sin(wardTime*2);}},near(p){return Math.hypot(p.x-COMMANDER.x,p.z-COMMANDER.z)<2.6;},get loaded(){return loaded;}};
+ return {setWard,finishWard,resetDuel,moveDuel,stopDuelMove,get position(){return commander.position;},blocked(x,z,r,from){return commanderBlocked(x,z,r,commander.position,from);},update(dt){if(mixer)mixer.update(dt);if(castRemaining>0){castRemaining-=dt;if(castRemaining<=0){castAction.stop();idleAction.stopFading().reset().setEffectiveWeight(1).play();ward.visible=false;}}if(ward.visible){wardTime+=dt;if(wardTime>2.4&&!castRemaining)ward.visible=false;crystal.rotation.y=wardTime*.85;crystal.position.y=.95+Math.sin(wardTime*2)*.08;wardMaterial.emissiveIntensity=.7+.25*Math.sin(wardTime*2);}},near(p){return Math.hypot(p.x-COMMANDER.x,p.z-COMMANDER.z)<2.6;},get loaded(){return loaded;}};
 }
