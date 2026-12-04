@@ -1,3 +1,4 @@
+import {validKnightPosition} from './knight-area.js';
 import {validFarmTile} from './farming.js';
 import {validCartState} from './caravan.js';
 import {ITEM_NAMES} from './item-icons.js';
@@ -20,7 +21,8 @@ export function validateSave(s){
  if(s.caravanProject!==undefined&&!validCartState(s.caravanProject))return false;
  if(s.homeFiber!==undefined&&(!Array.isArray(s.homeFiber)||s.homeFiber.length!==6||!s.homeFiber.every(p=>p===null||p&&number(p.x,-14,14)&&number(p.z,-14,14))))return false;
  if(s.zones!==undefined&&!validateZones(s.zones,validSavedItem))return false;
- if(s.activeZone!==undefined&&s.activeZone!=='home'&&(!isGreen(s.activeZone)||!s.zones?.[s.activeZone]))return false;
+ if(s.knightPosition!==undefined&&!validKnightPosition(s.knightPosition))return false;
+ if(s.activeZone!==undefined&&s.activeZone!=='home'&&s.activeZone!=='knight'&&(!isGreen(s.activeZone)||!s.zones?.[s.activeZone]))return false;
  if(s.needs!==undefined&&!validNeeds(s.needs))return false;
  if(s.berryRegrow!==undefined&&(!s.berryRegrow||typeof s.berryRegrow!=='object'||Array.isArray(s.berryRegrow)||Object.keys(s.berryRegrow).length>8||!Object.entries(s.berryRegrow).every(([k,v])=>/^berry-[1-8]$/.test(k)&&number(v,0,1e12))))return false;
  if(s.craftJob!==undefined&&s.craftJob!==null){const j=s.craftJob;if(!j||!Object.hasOwn(CRAFT_SECONDS,j.id)||!number(j.startedAt,0,8.64e15)||!number(j.finishAt,0,8.64e15)||j.finishAt-j.startedAt!==CRAFT_SECONDS[j.id]*1000)return false;}

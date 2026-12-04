@@ -1,3 +1,4 @@
+import {KNIGHT_SIZE,KNIGHT_SPAWN,knightBlocked,knightDistrict,drawKnightMinimap,buildKnightArea,validKnightPosition} from './knight-area.js';
 import {gameModalOpen,shortcutBlocked} from './input-guards.js';
 import * as T from 'three';
 import {ATLAS_ZONES,canTravelAtlas,atlasVisible,mountWorldAtlas} from './world-atlas.js';
@@ -39,11 +40,12 @@ let saveStorage=null;try{saveStorage=window.localStorage;}catch{}
 const loadedSave=loadSave(saveStorage),restored=loadedSave.data;
 const caravanProject=restoreCart(restored?.caravanProject);
 let frostbiteDiscovered=restored?.frostbiteDiscovered===true;
-const requestedZone=new URLSearchParams(location.search).get('zone'),zoneId=restored&&isGreen(requestedZone)?requestedZone:'home',away=zoneId!=='home';
+const requestedZone=new URLSearchParams(location.search).get('zone'),zoneId=restored&&(isGreen(requestedZone)||requestedZone==='knight')?requestedZone:'home',away=zoneId!=='home',knight=zoneId==='knight';
 const zones={...(restored?.zones||{})};if(isGreen(restored?.activeZone)&&restored.activeZone!==zoneId&&zones[restored.activeZone])zones[restored.activeZone]={...zones[restored.activeZone],leftAt:Date.now()};
-if(away)zones[zoneId]=selectZone(zoneId,zones[zoneId],Date.now(),Math.floor(Math.random()*4294967296));
-const expedition=away?zones[zoneId]:null,zoneConfig=away?zoneConfigFor(zoneId,expedition.revision??1):null,layout=away?zoneLayout(zoneId,expedition.seed,expedition.layoutSize??LEGACY_GREEN_SIZE,expedition.revision??1):null;
-const SIZE=away?GREEN_SIZE:36, HALF=SIZE/2, STEP=.5, WATER=-0.75, SEED=away?expedition.seed:9327;
+if(away&&!knight)zones[zoneId]=selectZone(zoneId,zones[zoneId],Date.now(),Math.floor(Math.random()*4294967296));
+let knightPosition=validKnightPosition(restored?.knightPosition)?restored.knightPosition:{...KNIGHT_SPAWN};
+const expedition=knight?{seed:5891,resources:[],berryRegrow:{},chests:[],player:knightPosition}:away?zones[zoneId]:null,zoneConfig=knight?{name:'Oathkeeper Citadel',woodCap:0,rockCap:0}:away?zoneConfigFor(zoneId,expedition.revision??1):null,layout=knight?{trees:[],boulders:[],berries:[],rocks:[],logs:[],chests:[]}:away?zoneLayout(zoneId,expedition.seed,expedition.layoutSize??LEGACY_GREEN_SIZE,expedition.revision??1):null;
+const SIZE=knight?KNIGHT_SIZE:away?GREEN_SIZE:36, HALF=SIZE/2, STEP=.5, WATER=-0.75, SEED=away?expedition.seed:9327;
 const BUILD_TILE=1, SPAWN_CLEAR=2.5, SPAWN_X=0, SPAWN_Z=0;
 const PLAYER_SCALE=.64, PLAYER_RADIUS=.19, PLAYER_SPEED=4.3, TREE_LIMIT=18; // 36 x 36 one-unit tiles; construction is not implemented yet.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -58,6 +60,7 @@ function lake(x,z){if(away)return 99;return Math.hypot((x-13)/3.1,(z+13)/2.6)+.1
 function road(x,z){if(away)return 99;return Math.min(Math.abs(z-(13+Math.sin(x*.18))),Math.abs(x-(-13+Math.sin(z*.18)))+Math.max(0,z-13))}
 function clearing(x,z){return Math.hypot(x-SPAWN_X,z-SPAWN_Z)}
 function height(x,z){
+ if(knight)return .12;
  if(away){const edge=smooth(1.8,4,Math.hypot(x,z));return .12+edge*(zoneId==='mountains'?(fbm(x*.22,z*.22)-.28)*2.1+(noise(x*.095+2,z*.095)-.5)*.8:(fbm(x*.18,z*.18)-.45)*.9);}
  if(clearing(x,z)<=SPAWN_CLEAR)return .12;
  let h=(fbm(x*.13,z*.13)-.43)*1.8+(noise(x*.06+1,z*.06)-.5)*.7;
@@ -383,7 +386,7 @@ for(let kind=0;kind<3;kind++){
 }
 
 
-for(let i=0;i<(away?(zoneId==='mountains'?180:350):1250);i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<SPAWN_CLEAR||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.25+rand()*.75;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0xc9d0b6,0xb6bfaa,0xdfd6b1,0xc1cdb1])})}
+for(let i=0;i<(knight?0:away?(zoneId==='mountains'?180:350):1250);i++){const x=(rand()-.5)*(SIZE-1),z=(rand()-.5)*(SIZE-1);if(road(x,z)<.8||lake(x,z)<1.13||clearing(x,z)<SPAWN_CLEAR||rand()>fbm(x*.15,z*.15)+.18)continue;const s=.25+rand()*.75;grass.push({x,y:height(x,z)-.04,z,sx:s,sy:s,sz:s,ry:rand()*6.28,color:pick([0xc9d0b6,0xb6bfaa,0xdfd6b1,0xc1cdb1])})}
 const grassBatches=[];
 const grassMaterial=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:T.DoubleSide,roughness:1});
 for(let variant=0;variant<COVER_TYPES.length;variant++){
@@ -392,7 +395,7 @@ for(let variant=0;variant<COVER_TYPES.length;variant++){
 }
 // Sparse ground litter, independent from resource generation and collision.
 const litter=[],gravel=[],detailRand=random(SEED+851);
-for(let i=0;i<430;i++){
+for(let i=0;i<(knight?0:430);i++){
  const x=(detailRand()-.5)*(SIZE-1),z=(detailRand()-.5)*(SIZE-1);
  if(lake(x,z)<1.25||clearing(x,z)<1.3||height(x,z)<WATER+.25)continue;
  const y=height(x,z),a=detailRand()*6.28,sz=.035+detailRand()*.08;
@@ -402,13 +405,14 @@ for(let i=0;i<430;i++){
 const groundGravelMesh=batch(rockShape(ROCK_STYLES[3],SEED+991),angularStone,gravel.map(p=>({x:p.x,y:p.y,z:p.z,sx:p.sx,sy:p.sy,sz:p.sz,ry:p.ry})),false);
 const litterData=litterLeaf(),litterGeo=new T.BufferGeometry();litterGeo.setAttribute('position',new T.Float32BufferAttribute(litterData.positions,3));litterGeo.setIndex(litterData.indices);litterGeo.computeVertexNormals();
 const groundLitterMesh=batch(litterGeo,new T.MeshStandardMaterial({color:0xffffff,roughness:1,side:T.DoubleSide}),litter,false);
+const knightArea=knight?buildKnightArea(T,scene):null;
 const player=new T.Group();scene.add(player);
 const body=new T.Mesh(new T.CapsuleGeometry(.29,.70,4,8),new T.MeshStandardMaterial({color:0x9a805b,roughness:.8}));body.position.y=.8;body.castShadow=true;player.add(body);
 const head=new T.Mesh(new T.SphereGeometry(.23,12,8),new T.MeshStandardMaterial({color:0xb89573}));head.position.y=1.53;head.castShadow=true;player.add(head);
 const pack=new T.Mesh(new T.BoxGeometry(.38,.51,.24),new T.MeshStandardMaterial({color:0x4c5941}));pack.position.set(0,.88,-.27);pack.castShadow=true;player.add(pack);
 const ring=new T.Mesh(new T.RingGeometry(.53,.57,32),new T.MeshBasicMaterial({color:0xd7ddad,transparent:true,opacity:.6,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.035;player.add(ring);
 player.scale.setScalar(PLAYER_SCALE);
-player.position.set(SPAWN_X,height(SPAWN_X,SPAWN_Z),SPAWN_Z);
+player.position.set(knight?KNIGHT_SPAWN.x:SPAWN_X,height(SPAWN_X,SPAWN_Z),knight?KNIGHT_SPAWN.z:SPAWN_Z);if(knight)player.rotation.y=KNIGHT_SPAWN.rotation;
 // Field Scout animated avatar; retain the old static GLB and placeholder as fallbacks.
 const gameAudio=createGameAudio();
 const soundToggle=document.getElementById('sound-toggle');function syncSound(){soundToggle.textContent=gameAudio.enabled?'Sound: On':'Sound: Off';soundToggle.setAttribute('aria-pressed',String(gameAudio.enabled));}syncSound();
@@ -464,11 +468,12 @@ const allowed=['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','q
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(allowed.includes(k)&&!shortcutBlocked(e,document)&&(!['q','r'].includes(k)||!buildMode)){e.preventDefault();keys.add(k)}});addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
 document.addEventListener('inventory-open',()=>keys.clear());document.addEventListener('crafting-open',()=>keys.clear());
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(!modalOpen()&&(!['q','r'].includes(k)||!buildMode))keys.add(k)});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>keys.delete(k))});
-function openAt(x,z,ignoreDoorKey=null){return Math.abs(x)<=HALF-PLAYER_RADIUS&&Math.abs(z)<=HALF-PLAYER_RADIUS&&height(x,z)>WATER+.13&&!colliders.some(c=>(!c.node||c.node.ripe)&&(x-c.x)**2+(z-c.z)**2<(c.r+PLAYER_RADIUS)**2)&&!building.blocked(x,z,PLAYER_RADIUS,ignoreDoorKey)&&!doorTransitionBlocked(x,z)&&!caravanBlocked(x,z,PLAYER_RADIUS)}
+function openAt(x,z,ignoreDoorKey=null){return Math.abs(x)<=HALF-PLAYER_RADIUS&&Math.abs(z)<=HALF-PLAYER_RADIUS&&height(x,z)>WATER+.13&&!colliders.some(c=>(!c.node||c.node.ripe)&&(x-c.x)**2+(z-c.z)**2<(c.r+PLAYER_RADIUS)**2)&&(!knight||!knightBlocked(x,z,PLAYER_RADIUS))&&!building.blocked(x,z,PLAYER_RADIUS,ignoreDoorKey)&&!doorTransitionBlocked(x,z)&&!caravanBlocked(x,z,PLAYER_RADIUS)}
 const map=document.getElementById('map'),ctx=map.getContext('2d'),base=document.createElement('canvas');base.width=base.height=160;const bc=base.getContext('2d');
 const MAP_PIX=base.width, MAP_SCALE=MAP_PIX/SIZE;
 const mapCoord=v=>(v+HALF)*MAP_SCALE;
 for(let z=0;z<MAP_PIX;z++)for(let x=0;x<MAP_PIX;x++){const wx=(x+.5)/MAP_SCALE-HALF,wz=(z+.5)/MAP_SCALE-HALF,y=height(wx,wz);bc.fillStyle=y<WATER?'#48635f':('#'+colorAt(wx,wz,y).getHexString());bc.fillRect(x,z,1,1)}
+if(knight)drawKnightMinimap(bc,mapCoord,MAP_SCALE);
 bc.strokeStyle='#b4bb94';bc.lineWidth=1.5;bc.setLineDash([4,3]);bc.strokeRect(3,3,MAP_PIX-6,MAP_PIX-6);bc.setLineDash([]);
 const gatherButton=document.getElementById('gather'),gatherToast=document.getElementById('gather-toast');
 const resources=[...trunks,...rocks,...berryBushes,...looseRocks,...looseLogs],autoButton=document.getElementById('auto-gather');
@@ -712,7 +717,7 @@ if(!away){const anchors=[[-4,0],[4,0],[0,-5],[0,5],[-6,-5],[6,5]];for(let i=0;i<
 const lootChests=[];
 if(away){
  for(const type of ['fiber','resin','iron_ore','copper_ore'])for(const [i,point] of (layout[type]||[]).entries())addSceneryResource(type+'-'+i,type,point,type==='fiber'?3:type==='resin'?2:3,woodlandArt.materialNode(type,i),type==='iron_ore'?.43:type==='copper_ore'?.48:0);
- for(let j=0;j<3;j++){const point=layout.chests[j],storage=createInventory(12);storage.restore(expedition.chests[j]);const root=new T.Group();root.position.set(point.x,height(point.x,point.z),point.z);root.rotation.y=(j+SEED%4)*Math.PI/2;
+ for(let j=0;j<layout.chests.length;j++){const point=layout.chests[j],storage=createInventory(12);storage.restore(expedition.chests[j]);const root=new T.Group();root.position.set(point.x,height(point.x,point.z),point.z);root.rotation.y=(j+SEED%4)*Math.PI/2;
  // Weathered timber fallback; original chest asset replaces it asynchronously.
  const box=new T.Mesh(new T.BoxGeometry(.74,.36,.46),buildTimber[1]);box.position.y=.18;box.castShadow=true;root.add(box);const lid=new T.Mesh(new T.BoxGeometry(.78,.12,.48),buildTimber[2]);lid.position.y=.39;lid.castShadow=true;root.add(lid);for(const x of [-.24,.24]){const band=new T.Mesh(new T.BoxGeometry(.06,.45,.49),buildTimber[5]);band.position.set(x,.225,0);root.add(band);}
  scene.add(root);const chest={...point,storage,level:1,loot:true,title:zoneConfig.name+' • Supply Chest '+(j+1)};lootChests.push(chest);colliders.push({x:point.x,z:point.z,r:.45});loadChestModel(1).then(model=>{if(model){root.clear();root.add(model.clone(true));}});
@@ -744,10 +749,11 @@ async function loadDeerAppearance(){
 }
 if(deerNodes.length)void loadDeerAppearance();
 const crowVisits=createCrowVisits(Math.random);
-for(let i=0;i<5;i++){const bird=woodlandArt.crow(i===4);scene.add(bird.root);bird.root.visible=false;bird.phase=i*.67;bird.index=i;crows.push(bird);}
+for(let i=0;i<(knight?0:5);i++){const bird=woodlandArt.crow(i===4);scene.add(bird.root);bird.root.visible=false;bird.phase=i*.67;bird.index=i;crows.push(bird);}
 function nearPump(){return landmarks.pump&&Math.hypot(player.position.x-landmarks.pump.x,player.position.z-landmarks.pump.z)<1.4;}
 function nearCart(){return caravan&&resourceDistance(caravan,player.position)<1.45;}
 function updateWildlife(t,dt){
+ knightArea?.update(dt);
  const deerOpen=(x,z)=>openAt(x,z)&&Math.abs(x)<HALF-1&&Math.abs(z)<HALF-1&&!building.floors.has(tileAt(Math.floor(x),Math.floor(z)).key);
  for(const n of deerNodes){if(!n.ripe)continue;const ox=n.x,oz=n.z,result=deerStep(n,player.position,dt,t,deerOpen);if(result.moving){const delta=result.angle-n.model.rotation.y;n.model.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*14));}
   const speed=dt>0?Math.hypot(n.x-ox,n.z-oz)/dt:0;
@@ -900,7 +906,7 @@ const benchUI=mountBenchUI(()=>{saveNow();});
 const stationUI=mountStationUI(()=>{saveNow();});
 const gatherLabel=gatherButton.querySelector('span');
 function message(s){gatherToast.textContent=s;gatherToast.hidden=false;toastUntil=performance.now()+2000;}
-function setAuto(value){if(value&&restState)return;auto=value;path=[];if(value){movementMode='run';facingLocked=false;syncMovement();}autoButton.setAttribute('aria-pressed',String(auto));autoButton.querySelector('span').textContent=auto?'AUTO ON':'AUTO';}
+function setAuto(value){if(value&&knight){message('No gathering in the citadel');return;}if(value&&restState)return;auto=value;path=[];if(value){movementMode='run';facingLocked=false;syncMovement();}autoButton.setAttribute('aria-pressed',String(auto));autoButton.querySelector('span').textContent=auto?'AUTO ON':'AUTO';}
 autoButton.addEventListener('click',()=>{if(buildMode)return;keys.clear();setAuto(!auto);});
 document.addEventListener('inventory-open',()=>setAuto(false));document.addEventListener('crafting-open',()=>setAuto(false));
 function updateGather(){
@@ -908,6 +914,7 @@ function updateGather(){
  if(buildMode){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;refreshBuild();return;}
  if(needs.defeated()){farmOutline.visible=false;gatherButton.hidden=true;gatherButton.disabled=true;return;}
  if(avatarController?.busy&&!(avatarController.equipping&&farmingTool()&&!away)){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=true;gatherLabel.textContent='Finishing interaction…';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
+ if(knight){farmOutline.visible=false;const near=knightArea.near(player.position);gatherButton.hidden=!near;gatherButton.disabled=!near;gatherLabel.textContent='Speak to Varkhen';gatherButton.setAttribute('aria-label','Speak to Varkhen');return;}
  const loot=nearbyLoot();if(loot){farmOutline.visible=false;gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=loot.storage.snapshot().some(Boolean)?'Open supply chest':'Inspect empty chest';gatherButton.setAttribute('aria-label',gatherLabel.textContent);return;}
  const action=farmingAction();if(action){gatherButton.hidden=false;gatherButton.disabled=false;gatherLabel.textContent=action.label;gatherButton.setAttribute('aria-label',action.label);if(action.kind==='refill')farmOutline.visible=false;else highlightFarm(action.target,action.kind==='blocked'?0xc07863:0xa9c38b);return;}
  farmOutline.visible=false;
@@ -924,6 +931,7 @@ function updateGather(){
 function pickup(){
  if(restState){stopRest();return;}
  if(modalOpen()||buildMode||needs.defeated())return;
+ if(knight){if(knightArea.near(player.position))message('Varkhen: Welcome to the Oathkeeper Citadel. Here, discipline is our oath.');return;}
  if(avatarController?.busy){if(avatarController.equipping&&farmingTool()&&!away)avatarController.cancel();else{if(!auto)message('Finish current interaction first');return;}}
  previewPose=null;
  const now=performance.now();if(now-lastHarvest<650){if(!auto&&farmingTool())message('Ready shortly');return;}
@@ -1009,7 +1017,8 @@ function saveNow(){
  const p=restState?.origin||player.position,rotation=restState?restState.origin.yaw:Math.atan2(Math.sin(player.rotation.y),Math.cos(player.rotation.y));
  const common={needs:needs.snapshot(),craftJob:craftQueue.snapshot(),inventory:inventory.snapshot(),equipment:equipmentSnapshot(),seconds:worldSeconds,activeZone:zoneId,zones,frostbiteDiscovered,caravanProject};
  const position={x:p.x,z:p.z,rotation:Math.atan2(Math.sin(rotation),Math.cos(rotation))},resourceState=resources.map(n=>({id:n.id,hits:n.hits||0,ripe:n.ripe,quantity:n.quantity}));
- if(away)Object.assign(expedition,{player:position,resources:resourceState,berryRegrow,chests:lootChests.map(c=>c.storage.snapshot())});
+ if(knight)knightPosition=position;else if(away)Object.assign(expedition,{player:position,resources:resourceState,berryRegrow,chests:lootChests.map(c=>c.storage.snapshot())});
+ common.knightPosition=knightPosition;
  const ok=writeSave(saveStorage,away?{...restored,...common}:{...common,landmarks,homeFiber,homeRefreshPending:false,berryRegrow,player:position,resources:resourceState,floors:[...building.floors.values()],edges:[...building.edges.values()],chests:[...building.chests.values()].map(c=>({x:c.x,z:c.z,type:c.type,level:c.level,rotation:furnitureRotation(c.rotation),contents:c.storage.snapshot()})),benches:[...building.benches.values()].map(b=>({x:b.x,z:b.z,type:b.type,level:b.level,rotation:furnitureRotation(b.rotation),state:b.processor.snapshot()})),farm:[...farm.tiles.values()]});
  saveMessage(ok?'Saved locally':'Save unavailable');return ok;
 }
@@ -1063,7 +1072,7 @@ function atlasItemGrid(target,items){
  target.replaceChildren(...nodes);
 }
 function renderAtlasDetails(id,record,remaining){
- const dest=ATLAS_ZONES[id],locked=!canTravelAtlas(id),green=isGreen(id),base=id==='home';
+ const dest=ATLAS_ZONES[id],locked=!canTravelAtlas(id),green=isGreen(id),base=id==='home',citadel=id==='knight';
  const fresh=green&&id!==zoneId&&(!record||zoneExpired(record,Date.now()));
  const revision=fresh?GREEN_REVISION:record?(record.revision??1):GREEN_REVISION;
  const key=id+':'+revision+':'+fresh;
@@ -1071,11 +1080,11 @@ function renderAtlasDetails(id,record,remaining){
  inspectorRenderKey=key;
  travelField('destination').textContent=dest.name;
  const [difficulty,color]=difficultyLabels[dest.tier]||['Unrated','#ddd'];
- travelField('difficulty').textContent=(locked?'Planned difficulty: ':base?'':'Difficulty: ')+(base?'Safe haven':difficulty);
+ travelField('difficulty').textContent=(locked?'Planned difficulty: ':base?'':'Difficulty: ')+(base||citadel?'Safe haven':difficulty);
  travelField('difficulty').style.color=color;
  travelField('description').textContent=dest.description;const planned=cartRewardPlanFor(id);const plannedSection=travelField('planned-rewards');plannedSection.hidden=!planned.length;plannedSection.replaceChildren();if(planned.length){const header=document.createElement('small');header.textContent='PLANNED CARAVAN REWARDS • NOT AVAILABLE YET';plannedSection.append(header);for(const entry of planned){const p=document.createElement('p');p.textContent=entry.site+' — '+ITEM_NAMES[entry.reward]+'. '+entry.rule;plannedSection.append(p);}}
- travelField('chest-level').textContent=locked?'Not determined':base?'Player-built':'Level 1';
- travelField('chest-count').textContent=locked?'Not determined':base?'No expedition chests':'3 supply chests';
+ travelField('chest-level').textContent=locked?'Not determined':base?'Player-built':citadel?'None':'Level 1';
+ travelField('chest-count').textContent=locked?'Not determined':base||citadel?'No expedition chests':'3 supply chests';
  const resources=[],loot=green?zoneLootPreview(id):[];
  if(green){const cfg=zoneConfigFor(id,revision);resources.push({id:'wood',quantity:'Up to '+cfg.woodCap},{id:'rock',quantity:'Up to '+cfg.rockCap},{id:'berries',quantity:'Gatherable'});
  if(revision>=3)for(const [item,count] of Object.entries(MATERIAL_NODES[id]||{}))if(count>0)resources.push({id:item,quantity:'Gatherable'});
@@ -1092,13 +1101,13 @@ function refreshTravel(){
   const id=el.dataset.zone,record=zones[id],remaining=record?.leftAt!=null?Math.max(0,GREEN_RESET_MS-(Date.now()-record.leftAt)):0;
   el.classList.toggle('current-location',id===zoneId);
   el.setAttribute('aria-pressed',String(id===selectedDestination&&!travelInspector.hidden));
-  el.querySelector('small').textContent=!canTravelAtlas(id)?'Locked • Coming later':id===zoneId?'You are here':id==='home'?'Permanent base':remaining>0?'Refresh in '+Math.ceil(remaining/60000)+' min':'Fresh expedition';
+  el.querySelector('small').textContent=!canTravelAtlas(id)?'Locked • Coming later':id===zoneId?'You are here':id==='home'?'Permanent base':id==='knight'?'Safe settlement':remaining>0?'Refresh in '+Math.ceil(remaining/60000)+' min':'Fresh expedition';
  }
  if(travelInspector.hidden||!atlasVisible(selectedDestination,frostbiteDiscovered))return;
  const current=selectedDestination===zoneId,record=zones[selectedDestination],remaining=record?.leftAt!=null?Math.max(0,GREEN_RESET_MS-(Date.now()-record.leftAt)):0,locked=!canTravelAtlas(selectedDestination);
  renderAtlasDetails(selectedDestination,record,remaining);
  const survey=travelField('survey');travelField('survey-section').hidden=selectedDestination!=='mountains';survey.hidden=frostbiteDiscovered;survey.disabled=travelPending||!canSurveyNorth(zoneId,player.position.z,frostbiteDiscovered);travelField('survey-hint').textContent=frostbiteDiscovered?'Northern horizon charted. A new landmark is now visible.':zoneId!=='mountains'?'Visit Greycrag Mountains to survey the northern horizon.':player.position.z>-8?'Head to the northern ridge (minimap Z: −8 or lower), then open the world map and inspect Greycrag.':'Northern ridge reached. Survey the horizon to reveal an undiscovered landmark.';
- travelField('state').textContent=locked?'Locked • Future update. Loot and chest levels are not yet configured.':current?'Current location • Return to exploration':selectedDestination==='home'?'Your buildings and supplies remain saved.':remaining>0?'Revisit available • Refresh in '+Math.ceil(remaining/60000)+' min':'Fresh resources and randomized supplies';
+ travelField('state').textContent=locked?'Locked • Future update. Loot and chest levels are not yet configured.':current?'Current location • Return to exploration':selectedDestination==='home'?'Your buildings and supplies remain saved.':selectedDestination==='knight'?'Permanent safe settlement • No loot reset':remaining>0?'Revisit available • Refresh in '+Math.ceil(remaining/60000)+' min':'Fresh resources and randomized supplies';
  const enter=travelField('enter');enter.textContent=locked?'Location locked':current?'Return to location':'Travel to location';enter.disabled=travelPending||locked;
 }
 function closeTravelInspector(restoreFocus=true){
@@ -1129,13 +1138,13 @@ travelField('survey').addEventListener('click',()=>{
 travelField('enter').addEventListener('click',()=>{
  const id=selectedDestination;if(travelPending||travelInspector.hidden||!Object.hasOwn(ATLAS_ZONES,id)||!canTravelAtlas(id))return;
  if(id===zoneId){travelPanel.close();return;}
- const old=expedition?.leftAt;if(away)expedition.leftAt=Date.now();
- if(!saveNow()){if(away)expedition.leftAt=old;travelField('error').textContent='Travel unavailable: local save failed. Your location has not changed.';return;}
+ const old=expedition?.leftAt;if(away&&!knight)expedition.leftAt=Date.now();
+ if(!saveNow()){if(away&&!knight)expedition.leftAt=old;travelField('error').textContent='Travel unavailable: local save failed. Your location has not changed.';return;}
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.1';
-document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.2';
+document.getElementById('zone-budget').textContent=knight?'Oathkeeper Order • Safe settlement':away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
 syncGraphics();updateCrafting();
@@ -1171,6 +1180,6 @@ function frame(now=performance.now()){requestAnimationFrame(frame);const dt=Math
   renderer.render(scene,camera);positionBuildContext();
  }
 
- if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;for(const tile of farm.tiles.values())if(tile.crop)syncCrop(tile);refreshNeeds();if(refillBerries())saveNow();updateTimeHUD(time);const p=player.position;updateGather();if(!gatherToast.hidden&&performance.now()>toastUntil)gatherToast.hidden=true;ctx.drawImage(base,0,0);for(const t of building.floors.values()){ctx.fillStyle='#af8c61';ctx.fillRect(mapCoord(t.x),mapCoord(t.z),MAP_SCALE,MAP_SCALE);}for(const c of building.chests.values()){ctx.fillStyle='#d2aa71';ctx.fillRect(mapCoord(c.x)+1,mapCoord(c.z)+1,Math.max(1,MAP_SCALE-2),Math.max(1,MAP_SCALE-2));}for(const t of farm.tiles.values()){ctx.fillStyle=cropStage(t)===4?'#d7aa62':t.crop?'#637c45':t.wet?'#50433b':'#987350';ctx.fillRect(mapCoord(t.x),mapCoord(t.z),MAP_SCALE,MAP_SCALE);}ctx.fillStyle='#30452d';for(const t of trunks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),({small:1.15,medium:1.65,large:2.25}[t.sizeTier]||1.4),0,Math.PI*2);ctx.fill()}ctx.fillStyle='#a6a59a';for(const t of rocks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.2,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#d0c9af';for(const t of looseRocks){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-.7,mapCoord(t.z)-.7,1.4,1.4)}ctx.fillStyle='#ab8c60';for(const t of looseLogs){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-1.2,mapCoord(t.z)-.6,2.4,1.2)}ctx.fillStyle='#cf6561';for(const t of berryBushes){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);ctx.fill()}for(const n of resources){if(!n.ripe||!['fiber','resin','iron_ore','copper_ore'].includes(n.type))continue;const x=mapCoord(n.x),z=mapCoord(n.z);ctx.fillStyle=n.type==='fiber'?'#c2b477':n.type==='resin'?'#c4934e':n.type==='iron_ore'?'#e29a68':'#77c8ac';ctx.strokeStyle='#25312a';ctx.lineWidth=.65;ctx.beginPath();if(n.type==='fiber'){ctx.moveTo(x,z-2.2);ctx.lineTo(x+1.8,z+1.6);ctx.lineTo(x-1.8,z+1.6);ctx.closePath();}else if(n.type==='iron_ore'){ctx.moveTo(x,z-2.2);ctx.lineTo(x+2.1,z);ctx.lineTo(x,z+2.2);ctx.lineTo(x-2.1,z);ctx.closePath();}else if(n.type==='copper_ore'){ctx.rect(x-1.8,z-1.8,3.6,3.6);}else{ctx.arc(x,z,1.5,0,Math.PI*2);}ctx.fill();ctx.stroke();ctx.lineWidth=1;}ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=zoneDistance(p.x,p.z)<EXIT_BAND?'Zone boundary — cross the line to travel':away?zoneConfig.name:clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • '+SIZE+' × '+SIZE+' • '+Math.round(p.x)+', '+Math.round(p.z);if(away){const sum=types=>resources.filter(n=>n.ripe&&types.includes(n.type)).reduce((v,n)=>v+n.quantity,0);document.getElementById('zone-budget').textContent='Wood '+sum(['tree','loose_log'])+'/'+zoneConfig.woodCap+' • Rock '+sum(['boulder','loose_rock'])+'/'+zoneConfig.rockCap+' remaining';}if(travelPanel.open)refreshTravel()}
+ if(clock.elapsedTime-lastHUD>.13){lastHUD=clock.elapsedTime;for(const tile of farm.tiles.values())if(tile.crop)syncCrop(tile);refreshNeeds();if(refillBerries())saveNow();updateTimeHUD(time);const p=player.position;updateGather();if(!gatherToast.hidden&&performance.now()>toastUntil)gatherToast.hidden=true;ctx.drawImage(base,0,0);for(const t of building.floors.values()){ctx.fillStyle='#af8c61';ctx.fillRect(mapCoord(t.x),mapCoord(t.z),MAP_SCALE,MAP_SCALE);}for(const c of building.chests.values()){ctx.fillStyle='#d2aa71';ctx.fillRect(mapCoord(c.x)+1,mapCoord(c.z)+1,Math.max(1,MAP_SCALE-2),Math.max(1,MAP_SCALE-2));}for(const t of farm.tiles.values()){ctx.fillStyle=cropStage(t)===4?'#d7aa62':t.crop?'#637c45':t.wet?'#50433b':'#987350';ctx.fillRect(mapCoord(t.x),mapCoord(t.z),MAP_SCALE,MAP_SCALE);}ctx.fillStyle='#30452d';for(const t of trunks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),({small:1.15,medium:1.65,large:2.25}[t.sizeTier]||1.4),0,Math.PI*2);ctx.fill()}ctx.fillStyle='#a6a59a';for(const t of rocks){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.2,0,Math.PI*2);ctx.fill()}ctx.fillStyle='#d0c9af';for(const t of looseRocks){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-.7,mapCoord(t.z)-.7,1.4,1.4)}ctx.fillStyle='#ab8c60';for(const t of looseLogs){if(!t.ripe)continue;ctx.fillRect(mapCoord(t.x)-1.2,mapCoord(t.z)-.6,2.4,1.2)}ctx.fillStyle='#cf6561';for(const t of berryBushes){if(!t.ripe)continue;ctx.beginPath();ctx.arc(mapCoord(t.x),mapCoord(t.z),1.6,0,Math.PI*2);ctx.fill()}for(const n of resources){if(!n.ripe||!['fiber','resin','iron_ore','copper_ore'].includes(n.type))continue;const x=mapCoord(n.x),z=mapCoord(n.z);ctx.fillStyle=n.type==='fiber'?'#c2b477':n.type==='resin'?'#c4934e':n.type==='iron_ore'?'#e29a68':'#77c8ac';ctx.strokeStyle='#25312a';ctx.lineWidth=.65;ctx.beginPath();if(n.type==='fiber'){ctx.moveTo(x,z-2.2);ctx.lineTo(x+1.8,z+1.6);ctx.lineTo(x-1.8,z+1.6);ctx.closePath();}else if(n.type==='iron_ore'){ctx.moveTo(x,z-2.2);ctx.lineTo(x+2.1,z);ctx.lineTo(x,z+2.2);ctx.lineTo(x-2.1,z);ctx.closePath();}else if(n.type==='copper_ore'){ctx.rect(x-1.8,z-1.8,3.6,3.6);}else{ctx.arc(x,z,1.5,0,Math.PI*2);}ctx.fill();ctx.stroke();ctx.lineWidth=1;}ctx.beginPath();ctx.arc(mapCoord(p.x),mapCoord(p.z),3,0,Math.PI*2);ctx.fillStyle='#fff3b5';ctx.fill();ctx.strokeStyle='#27382c';ctx.stroke();const area=zoneDistance(p.x,p.z)<EXIT_BAND?'Zone boundary — cross the line to travel':knight?knightDistrict(p.x,p.z):away?zoneConfig.name:clearing(p.x,p.z)<=SPAWN_CLEAR?'Home spawn':lake(p.x,p.z)<1.65?'Woodland pond':road(p.x,p.z)<1.5?'Forest trail':'Home woodland';info.textContent=area+' • '+SIZE+' × '+SIZE+' • '+Math.round(p.x)+', '+Math.round(p.z);if(away&&!knight){const sum=types=>resources.filter(n=>n.ripe&&types.includes(n.type)).reduce((v,n)=>v+n.quantity,0);document.getElementById('zone-budget').textContent='Wood '+sum(['tree','loose_log'])+'/'+zoneConfig.woodCap+' • Rock '+sum(['boulder','loose_rock'])+'/'+zoneConfig.rockCap+' remaining';}if(travelPanel.open)refreshTravel()}
 }
 frame();

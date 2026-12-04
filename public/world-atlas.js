@@ -5,7 +5,7 @@ export const ATLAS_ZONES=Object.freeze({
  forest:{name:'Mossveil Forest',x:-23,z:8,tier:'green',kind:'forest',description:'Green expedition • 25 × 25 • Up to 64 logs and 32 Rock • 3 supply chests.'},
  mountains:{name:'Greycrag Mountains',x:24,z:9,tier:'green',kind:'mountains',description:'Green expedition • 25 × 25 • Up to 24 logs and 96 Rock • 3 supply chests.'},
  merchant:{name:'Merchant Area',x:-35,z:26,tier:'green',kind:'merchant',locked:true,description:'A future caravan trading settlement. Trading is not implemented yet.'},
- knight:{name:'Knight Area',x:35,z:27,tier:'green',kind:'knight',locked:true,description:'A future fortified outpost. Its activities are not available yet.'},
+ knight:{name:'Knight Area — Oathkeeper Citadel',x:35,z:27,tier:'green',kind:'knight',description:'Permanent 48 × 48 fortified settlement. Visit Varkhen the Dark Knight, parade courtyard, training mannequins, twin barracks and supply wings. Safe exploration; no expedition loot or construction.'},
  yellow:{name:'Ashenwood Wilds',x:-24,z:-18,tier:'yellow',kind:'yellow',locked:true,description:'A future medium-difficulty expedition through amber woodland. Planned: Bandit Road Camp, guarded caravan wheel rewards.'},
  red:{name:'Crimson Wastes',x:23,z:-18,tier:'red',kind:'red',locked:true,description:'A future high-difficulty expedition through desolate red hills. Planned: Forsaken Forge, Collapsed Watchtower and Beast Den.'},
  demon:{name:'Demon Tomb',x:0,z:-33,tier:'violet',kind:'demon',locked:true,description:'A sealed ancient tomb. Planned: Gravewarden Chapel and the Road Warden guardian.'},
