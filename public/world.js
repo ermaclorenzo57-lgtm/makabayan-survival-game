@@ -4,6 +4,7 @@ import {createAvatarController} from './avatar-controller.js';
 import {createAutomaticDoors,selectPushedDoor} from './automatic-doors.js';
 import {travelSpeed} from './locomotion.js';
 import {buildTreeVisuals,treeDimensions} from './tree-models.js';
+import {createTreeMaterials,crownGeometry} from './tree-art.js';
 import {grassTuft} from './grass-models.js';
 import {buildBushVisuals} from './bush-models.js';
 import {inventory,createInventory} from './inventory.js';
@@ -210,7 +211,7 @@ else for(const {x,z} of candidates){
  for(let k=0;k<10;k++)rand();
 }
 assignSizeTiers(trunks,'sy');
-const treeVisual=buildTreeVisuals(trunks,SEED);
+const treeVisual=buildTreeVisuals(trunks,SEED),treeMaterials=createTreeMaterials(T);
 // A few tapered cylinder profiles, each instanced with actual branch endpoints.
 const branchMaterial=new T.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true});
 const upAxis=new T.Vector3(0,1,0),from=new T.Vector3(),to=new T.Vector3(),axisVec=new T.Vector3();
@@ -223,7 +224,7 @@ for(const b of treeVisual.wood){
 }
 for(let g=0;g<grouped.length;g++){
  const list=grouped[g];if(!list.length)continue;
- const mesh=new T.InstancedMesh(new T.CylinderGeometry(taperGroups[g],1,1,6),branchMaterial,list.length);
+ const mesh=new T.InstancedMesh(new T.CylinderGeometry(taperGroups[g],1,1,8),treeMaterials.bark,list.length);
  list.forEach((b,i)=>{
   from.fromArray(b.a);to.fromArray(b.b);axisVec.subVectors(to,from);
   const length=axisVec.length();dummy.position.copy(from).addScaledVector(axisVec,.5);
@@ -238,15 +239,15 @@ const leafGeo=new T.BufferGeometry();
 leafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.46,.35,0,-.32,.72,0,0,1,0,.32,.72,0,.46,.35,0,0,.48,.14],3));
 leafGeo.setIndex([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0,6]);leafGeo.computeVertexNormals();
 const leafMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.88,side:T.DoubleSide,flatShading:false});
-const leafMesh=new T.InstancedMesh(leafGeo,leafMat,treeVisual.foliage.length);
-treeVisual.foliage.forEach((p,i)=>{
- dummy.position.fromArray(p.root);axisVec.fromArray(p.dir).normalize();
- dummy.quaternion.setFromUnitVectors(upAxis,axisVec);dummy.rotateY(p.roll);
- dummy.scale.set(p.width,p.length,p.width);dummy.updateMatrix();
- leafMesh.setMatrixAt(i,dummy.matrix);leafMesh.setColorAt(i,new T.Color(p.color));
- trunks[p.tree].visuals.push({mesh:leafMesh,index:i});
-});
-leafMesh.castShadow=true;leafMesh.receiveShadow=true;leafMesh.computeBoundingSphere();scene.add(leafMesh);
+// Dense cutout crown lobes use two shared materials, one geometry, and
+// per-instance tint/shape. Every lobe retains the original harvest node link.
+const crownGeo=crownGeometry(T);
+for(const kind of ['broadleaf','conifer']){
+ const list=treeVisual.crowns.filter(c=>c.kind===kind);if(!list.length)continue;
+ const mesh=new T.InstancedMesh(crownGeo,treeMaterials.crowns[kind],list.length);
+ list.forEach((c,i)=>{dummy.position.fromArray(c.center);dummy.rotation.set(c.tilt,c.yaw,0);dummy.scale.set(c.width,c.height,c.width);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,new T.Color(c.color));trunks[c.tree].visuals.push({mesh,index:i});});
+ mesh.castShadow=true;mesh.receiveShadow=true;mesh.computeBoundingSphere();scene.add(mesh);
+}
 if(away){for(const {x,z} of layout.boulders){const size=.30+rand()*.55,y=height(x,z);rocks.push({id:'boulder-'+rocks.length,type:'boulder',x,y:y+size*.24,z,sx:size,sy:size*(.45+rand()*.5),sz:size*.8,ry:rand()*6.28,color:0x777a70,ripe:true,quantity:3,hits:0,visuals:[]});}}
 else for(let i=0;i<65;i++){
  const x=(rand()-.5)*(SIZE-1.4),z=(rand()-.5)*(SIZE-1.4);if(clearing(x,z)<SPAWN_CLEAR+.6||road(x,z)<1.1||lake(x,z)<1.13||colliders.some(c=>Math.hypot(x-c.x,z-c.z)<c.r+.85))continue;
@@ -1134,7 +1135,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.72';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.1.73';
 document.getElementById('zone-budget').textContent=away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
