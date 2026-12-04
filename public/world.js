@@ -1,3 +1,4 @@
+import {varkhenClips} from './varkhen-clips.js';
 import {KNIGHT_SIZE,KNIGHT_SPAWN,knightBlocked,knightDistrict,drawKnightMinimap,buildKnightArea,validKnightPosition} from './knight-area.js';
 import {gameModalOpen,shortcutBlocked} from './input-guards.js';
 import * as T from 'three';
@@ -439,7 +440,7 @@ async function loadPlayerAvatar(url){
  if(activeAvatar){for(const child of activeAvatar.children)avatarMaterials.forget(child);player.remove(activeAvatar);}
  player.add(holder);activeAvatar=holder;
  body.visible=head.visible=pack.visible=false;
- if(gltf.animations.length){const props={};avatarController=createAvatarController(model,gltf.animations,props);const loader=new GLTFLoader();for(const [id,file] of Object.entries({axe:'hatchet',pickaxe:'pickaxe',wood:'wood',berries:'berries'})){loader.loadAsync('./assets/'+file+'.glb').then(g=>{avatarMaterials.register(g.scene,'held-prop',graphicsQuality,renderer.capabilities.getMaxAnisotropy());props[id]=g.scene;}).catch(e=>console.warn('Held item unavailable',id,e));}}
+ if(gltf.animations.length){const props={};avatarController=createAvatarController(model,[...gltf.animations,...varkhenClips(T,model)],props);const loader=new GLTFLoader();for(const [id,file] of Object.entries({axe:'hatchet',pickaxe:'pickaxe',wood:'wood',berries:'berries'})){loader.loadAsync('./assets/'+file+'.glb').then(g=>{avatarMaterials.register(g.scene,'held-prop',graphicsQuality,renderer.capabilities.getMaxAnisotropy());props[id]=g.scene;}).catch(e=>console.warn('Held item unavailable',id,e));}}
 }
 const playerAsset='./assets/makabayan_character_v1.0.glb';
 loadPlayerAvatar(playerAsset).catch(e=>{console.warn('Animated character unavailable',e);return loadPlayerAvatar('./assets/character_medieval_arms_down.glb');}).catch(e=>console.warn('Using placeholder',e));
@@ -1031,7 +1032,7 @@ testToggle.addEventListener('click',()=>{testPanel.hidden=!testPanel.hidden;test
 document.getElementById('test-close').addEventListener('click',()=>{testPanel.hidden=true;previewPose=null;testToggle.setAttribute('aria-expanded','false');});
 document.getElementById('recover-character').addEventListener('click',()=>{if(!needs.recover())return;wasDefeated=false;previewPose=null;avatarController?.cancel();keys.clear();setAuto(false);refreshNeeds();saveNow();message('Recovered — supplies and world preserved');});
 const previewSelect=document.getElementById('animation-preview');
-document.getElementById('animation-preview-play').addEventListener('click',()=>{if(buildMode||modalOpen()||needs.defeated()||restState||!avatarController){message('Animation preview unavailable');return;}keys.clear();setAuto(false);avatarController.cancel();const clip=previewSelect.value;previewPose=null;if(['unarmed_idle','defend_idle'].includes(clip)){previewPose=clip;}else if(clip!=='idle')avatarAction(clip);message('Preview: '+clip.replaceAll('_',' '));});
+document.getElementById('animation-preview-play').addEventListener('click',()=>{if(buildMode||modalOpen()||needs.defeated()||restState||!avatarController){message('Animation preview unavailable');return;}keys.clear();setAuto(false);avatarController.cancel();const clip=previewSelect.value;previewPose=null;if(['unarmed_idle','defend_idle'].includes(clip)){previewPose=clip;}else if(clip!=='idle'&&!avatarAction(clip)){message('Clip unavailable on this character rig');return;}message('Preview: '+clip.replaceAll('_',' '));});
 for(const b of document.querySelectorAll('[data-test-setting]'))b.addEventListener('click',()=>setDevSetting(b.dataset.testSetting,!devSettings[b.dataset.testSetting]));
 document.addEventListener('dev-settings-change',()=>{for(const b of document.querySelectorAll('[data-test-setting]')){const on=devSettings[b.dataset.testSetting];b.setAttribute('aria-pressed',String(on));b.querySelector('span').textContent=on?'ON':'OFF';}if(buildMode)refreshBuild();});
 for(const b of document.querySelectorAll('[data-skip-hour]'))b.addEventListener('click',()=>{worldSeconds=skipToHour(worldSeconds,Number(b.dataset.skipHour));updateTimeHUD(worldTime(worldSeconds));updateLighting(worldTime(worldSeconds));if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;saveNow();});
@@ -1143,7 +1144,7 @@ travelField('enter').addEventListener('click',()=>{
  travelPending=true;refreshTravel();saveReady=false;
  const url=new URL(location.href);if(id==='home')url.searchParams.delete('zone');else url.searchParams.set('zone',id);location.assign(url.href);
 });
-document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.2';
+document.getElementById('zone-title').textContent='SURVIVAL • '+(away?zoneConfig.name.toUpperCase():'WOODLAND')+' / 0.2.3';
 document.getElementById('zone-budget').textContent=knight?'Oathkeeper Order • Safe settlement':away?'Wood '+zoneConfig.woodCap+' • Rock '+zoneConfig.rockCap+' max / reset':'';
 refillBerries();refreshNeeds();saveReady=true;saveNow();let lastSave=0,lastCraftTick=-Infinity;
 function updateCrafting(){const result=craftQueue.tick();document.dispatchEvent(new CustomEvent('craft-tick',{detail:result}));if(result&&result!=='full'){gameAudio.play('craft');saveNow();}}
